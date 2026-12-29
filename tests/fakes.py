@@ -14,9 +14,20 @@ class FakeSystem:
         self.credits = 1000
         self.notifications = []
         self.commands = {}  # program name -> (exit code, output)
+        self.tabs = []
+        self.on_open_tab = lambda argv: None
+        self.on_sleep = lambda: None
+        self.own_pid = 0
 
     def run(self, argv, cwd=None, timeout=60):
         return self.commands.get(argv[0], (127, f"{argv[0]} not found"))
+
+    def which(self, program):
+        return program
+
+    def open_tab(self, title, cwd, argv):
+        self.tabs.append(argv)
+        self.on_open_tab(argv)
 
     def notify(self, title, text):
         self.notifications.append((title, text))
@@ -51,3 +62,4 @@ class FakeSystem:
 
     def sleep(self, seconds):
         self.elapsed += seconds
+        self.on_sleep()

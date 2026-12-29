@@ -14,7 +14,7 @@ Inputs: spec.md (R1–R48, A1–A17), research.md. Test details: tests.md.
 
 ## Phases
 
-### [ ] Phase 1 – Plugin skeleton and host spike
+### [x] Phase 1 – Plugin skeleton and host spike
 Goal: an installable plugin, and proof of the three uncertain mechanisms before anything is built on them.
 Serves: R33, R34, R19; risks R-2, R-3.
 Tasks:
@@ -29,7 +29,7 @@ Tests: `test_manifest_and_marketplace_names_match`, `test_hook_injects_only_for_
 `test_hook_silent_without_role`.
 Done when: plugin loads with `--plugin-dir`; (a)–(c) each have a recorded yes/no with evidence; CI is green.
 
-### [ ] Phase 2 – Launcher core: records, processes, locks
+### [x] Phase 2 – Launcher core: records, processes, locks
 Goal: reliable knowledge of which sessions are ours and alive. Serves: R13, R27, R29, R35.
 Tasks:
 - `tools/rdteam/` package: `system.py` (injectable OS layer), `records.py` (atomic JSON in `.team/run/`),

@@ -33,6 +33,15 @@
   Decisions: the Product persona has one source (`agents/team-product.md`), the skill points to it; projects can change
   models with "models" in team.json; a session costs about 20 credits just to start (`totalNanoAiu` / 1e9 in the usage
   file = credits), so roles are started only when needed.
+- 2026-12-29: phases 1 and 2 ticked: CI of PR #1 (it contains both) is green on Windows and macOS, Python 3.10 and 3.12.
+- 2026-12-29: phase 5 implemented on branch `phase-5-start-status-stop`: `lifecycle.py`, `copilot_cli.py`, `terminal.py`,
+  `memory.py`, commands `start`, `status`, `stop [--now]`, `pause`, `resume`, `run-role`, `handoff`, `leave`, the start
+  flow in the skill. 111 tests pass on Windows; 10 deliberate breaks were each caught. Real Windows Terminal tab with a
+  fake CLI: second start opens nothing, `stop --now` leaves no process and other Copilot sessions stay open.
+  Open: live A2 and A7 with real sessions. They run together with phases 6 and 7, because Lead needs the mailbox.
+  Decisions: the wrapper in the tab closes its own CLI after `rdteam leave`, so no session has to kill itself; `leave`
+  needs a handoff newer than the state; the human's chat is recorded as Product but never closed; the brief goes
+  through a file, the prompt stays short; `handoff` and the session rules moved here from phase 7.
 
 ## Handoff 2026-12-29 (phase 1 code done, macOS CI pending)
 - Goal: build all 12 phases one after another without asking for approval between them. Claude Code and macOS get
