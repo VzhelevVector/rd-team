@@ -24,7 +24,9 @@ Rules:
 | `tests/test_mailbox.py` | messages, questions | 6 |
 | `tests/test_memory.py` | state, handoff, refresh, recovery, cleanup | 7 |
 | `tests/test_gate.py`, `test_delivery.py` | quality gate, merge, Perforce | 8 |
-| `tests/test_docs.py` | help, README, QUICKSTART | 9, 10 |
+| `tests/test_docs.py` | help, README, QUICKSTART, commands named in agents and skills, metrics | 9, 10 |
+| `tests/test_hosts.py` | Claude Code, choice of the tool, size of the start information | 11 |
+| `tests/fakes.py` | replacements for processes, tabs, clock, credits; a real Git project | all |
 | `tests/test_terminal.py` | terminal adapters | 5, 12 |
 | `tests/live/README.md` | steps and expected results per A-item | 5–12 |
 

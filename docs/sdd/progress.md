@@ -103,6 +103,29 @@
   caught. **Not verified live**: exact steps for A10 are in `tests/live/README.md`.
   Decisions: the command line reaches the AppleScript as an argument, never as a part of it; `exec` ends the tab together
   with the session; Terminal opens a window, because a tab would need the Accessibility permission.
+- 2026-12-29: PR #7 to #11 merged. `main` equals the tested branch; every environment passed on PR #9 and #11. Version 0.3.0
+  installs from GitHub (`copilot plugin marketplace add` + `install`, tried in a separate Copilot home) and `/rd-team` answers
+  in a real session, so A1 is met for the Copilot CLI. All 12 phases are ticked.
+
+## Handoff 2026-12-29 (all 12 phases merged)
+- Goal: reached for the Copilot CLI on Windows. Claude Code and macOS are built and tested automatically, not live.
+- State: `main`, version 0.3.0, no open pull requests except this record. Tests: `.venv\Scripts\python -m pytest`, 285 pass on
+  Windows, two more run only on macOS.
+- Live on Windows, Copilot CLI 1.0.129: A1 to A7, A12, A15, A17 passed. By automated tests only: A8 (budget, Vectorworks lock),
+  A9 (Perforce), A16 (Advisor before the third attempt).
+- Not checked: `/rd-team start` typed in an interactive chat (the Product chat always ran headless), how the notification looks,
+  Perforce with a real server, Vectorworks roles, Claude Code, macOS.
+- Next step: the human does the live checks in `tests/live/README.md`: "Claude Code (phase 11)" and "macOS (phase 12)", and
+  writes the results here. Problems become tasks of their own, with a failing test first.
+- Gotchas: the Copilot CLI is an outer process that starts an inner one; a session costs 10 to 20 credits just to start and
+  begins with about 25 % of its context used; when pull requests are stacked, change the base of the next one before a branch
+  is deleted, otherwise GitHub closes it; macOS runners are scarce, "not acquired by Runner" means that nothing ran.
+- The private repository `rd-team-demo` holds the result of the demo and can be deleted.
+
+### Start the next session
+rd-team, project C:\Users\Vladislav Zhelev\rd-team. All 12 phases are merged. Read the latest handoff in
+docs\sdd\progress.md and tests\live\README.md. I did the live checks, these are the results: <results>. Find the cause of each
+problem, write a failing test first, then fix the general logic.
 
 ## Handoff 2026-12-29 (phase 1 code done, macOS CI pending)
 - Goal: build all 12 phases one after another without asking for approval between them. Claude Code and macOS get
