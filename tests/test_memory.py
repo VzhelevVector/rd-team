@@ -245,3 +245,31 @@ def test_fresh_session_does_not_refresh_again_at_once(team):
     for used, expected in ((25, False), (30, False), (35, True)):
         team.rdteam("context", str(used), env=env_of(second))
         assert ("REFRESH" in team.text) is expected, used
+
+
+def test_worker_is_no_part_of_the_lead_that_started_it(team):
+    """The processes of a worker are below Lead's. Lead may crash and the worker goes on."""
+    team.rdteam("start")
+    lead = team.live()["lead"]
+    wrapper = lead["processes"][0]
+    cli = team.system.add(71, wrapper["pid"], 210)
+    team.system.add(72, 71, 220)
+    team.system.add(73, 72, 230, name="pwsh")
+    worker = team.lifecycle.records.create("builder", team.system, task="T1")
+    team.lifecycle.records.claim(worker["id"], team.system.add(80, 73, 240, name="python"))
+    team.system.add(81, 80, 250)
+    seen = team.lifecycle._look_for_cli_processes(lead, [wrapper, cli])
+    assert [p["pid"] for p in seen] == [wrapper["pid"], 71, 72]
+
+
+def test_ended_processes_leave_the_record(team):
+    """A session of many days starts and ends many processes."""
+    team.rdteam("start")
+    lead = team.live()["lead"]
+    wrapper = lead["processes"][0]
+    cli, old = team.system.add(71, wrapper["pid"], 210), team.system.add(72, 71, 220)
+    del team.system.processes[72]
+    team.system.add(74, 71, 260)
+    seen = team.lifecycle._look_for_cli_processes(lead, [wrapper, cli, old])
+    assert [p["pid"] for p in seen] == [wrapper["pid"], 71, 74]
+    assert team.lifecycle.records.load(lead["id"])["processes"] == seen

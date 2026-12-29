@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 from fakes import PYTEST, Repo
@@ -179,3 +181,20 @@ def test_attempts_at_different_tests_are_counted_separately(tested):
 ])
 def test_failing_tests_are_read_from_common_tools(output, names):
     assert gate.failing_tests(output) == names
+
+
+def test_gate_never_judges_old_compiled_code(tested):
+    """Python trusts its compiled copy when size and time of the source are the same, as after a quick edit."""
+    path = tested.root / "calc.py"
+    tested.write("calc.py", "def square(n):\n    return n * n - 7\n")
+    os.utime(path, (1_700_000_000, 1_700_000_000))
+    assert run_gate(tested) != 0
+    tested.write("calc.py", "def square(n):\n    return n * n - 0\n")
+    os.utime(path, (1_700_000_000, 1_700_000_000))
+    assert run_gate(tested) == 0, tested.text
+
+
+def test_gate_says_that_uncommitted_changes_do_not_count(repo):
+    assert run_gate(repo) == 0 and "uncommitted" not in repo.text
+    repo.write("calc.py", CODE + "\n")
+    assert run_gate(repo) == 0 and "uncommitted" in repo.text

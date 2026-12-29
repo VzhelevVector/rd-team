@@ -178,6 +178,9 @@ class Gate:
                          "Gate: failed. The build is broken or no test fails, so the new tests prove nothing yet.")
             return passed, lines
         lines.append(f"Gate: {'passed' if passed else 'failed'}")
+        if not clean:
+            lines.append("There are uncommitted changes. For the merge only a gate of the committed revision counts: "
+                         "commit, then run the gate again.")
         if open_flags:
             lines.append("A flag needs a fix. If the change is right as it is, Verifier or Lead documents why: "
                          f"rdteam accept-flag <F-...> --task {name} --reason \"...\".")

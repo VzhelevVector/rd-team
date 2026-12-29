@@ -252,8 +252,13 @@ def cmd_leave(args, ctx):
 
 
 def cmd_send(args, ctx):
-    message = ctx.team().mailbox.send(ctx.role or "human", args.to, text_argument(args.text), ctx.system.now())
+    mailbox = ctx.team().mailbox
+    message = mailbox.send(ctx.role or "human", args.to, text_argument(args.text), ctx.system.now())
     ctx.out(f"Sent as {message['id']}.")
+    questions = mailbox.open_questions() if args.to == "lead" else []
+    if questions:
+        ctx.out("Still open:\n" + "\n".join(map(format_message, questions)))
+        ctx.out("If your message settles one of them, also run: rdteam answer <number> \"...\". Until then it stays open.")
 
 
 def cmd_ask_human(args, ctx):

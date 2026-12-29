@@ -187,11 +187,15 @@ class Lifecycle:
         return 0 if closed_by_us else code
 
     def _look_for_cli_processes(self, rec, processes):
-        known = {(p["pid"], p["created"]) for p in processes}
-        new = [{"pid": p.pid, "created": p.created} for p in process.own_tree(processes[1:], self.system.table())
-               if (p.pid, p.created) not in known and process.program(p) in CLI_NAMES]
-        if new:
-            processes = processes + new
+        """The launcher and the CLI processes that run now, without those of the roles this session started."""
+        others = [other["processes"][0]["pid"] for other in self.records.live(self.system)
+                  if other["id"] != rec["id"] and other["processes"] and not other.get("external")]
+        first = (processes[1]["pid"], processes[1]["created"])
+        tree = process.own_tree(processes[1:], self.system.table(), without=others)
+        current = processes[:1] + [{"pid": p.pid, "created": p.created} for p in tree
+                                   if (p.pid, p.created) == first or process.program(p) in CLI_NAMES]
+        if current != processes and len(current) > 1:
+            processes = current
             self._set_processes(rec, processes)
         return processes
 
