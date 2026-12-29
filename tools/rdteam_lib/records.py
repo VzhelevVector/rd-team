@@ -49,6 +49,16 @@ class Records:
             write_json(self.path(run_id), rec)
         return rec
 
+    def claim(self, run_id, process):
+        """The new process of a session takes over its record, unless the start was given up meanwhile."""
+        with file_lock(self.guard):
+            rec = self.load(run_id)
+            if rec["status"] != "starting":
+                raise Refused(f"Session {run_id} was cancelled before it came up.")
+            rec.update(status="running", processes=[process])
+            write_json(self.path(run_id), rec)
+        return rec
+
     def all(self):
         """All sessions, oldest first."""
         return sorted((self.load(p.stem) for p in self.dir.glob("*.json")), key=lambda r: (r["created"], r["id"]))

@@ -7,7 +7,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime
 
-from . import budget, notify
+from . import budget, notify, terminal
 
 if os.name == "nt":
     from . import os_windows as backend
@@ -45,6 +45,25 @@ class System:
         except (OSError, subprocess.TimeoutExpired) as error:
             return 127, str(error)
         return result.returncode, result.stdout if result.returncode == 0 else result.stderr or result.stdout
+
+    @property
+    def own_pid(self):
+        return os.getpid()
+
+    def which(self, program):
+        """Full path: a new terminal tab may have another PATH than the chat that opens it."""
+        return shutil.which(program)
+
+    def start(self, argv, cwd, env, output_file=None):
+        """A child process that shares our terminal, or writes to a file."""
+        argv = [shutil.which(argv[0]) or argv[0], *argv[1:]]
+        if output_file is None:
+            return subprocess.Popen(argv, cwd=cwd, env=env)
+        with open(output_file, "wb") as stream:
+            return subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=stream, stderr=stream)
+
+    def open_tab(self, title, cwd, argv):
+        terminal.open_tab(title, cwd, argv)
 
     def credits_used(self):
         """AI credits of this billing cycle, or None when GitHub does not tell."""

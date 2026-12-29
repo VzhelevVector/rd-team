@@ -24,6 +24,21 @@ def own_tree(processes, table):
     return tree
 
 
+def ancestor(pid, names, table):
+    """The nearest process above this one with one of these program names (without .exe), or None."""
+    by_pid = {entry.pid: entry for entry in table}
+    entry, seen = by_pid.get(pid), set()
+    while entry and entry.pid not in seen:
+        seen.add(entry.pid)
+        parent = by_pid.get(entry.parent)
+        if not parent or parent.created is None or entry.created is None or parent.created > entry.created:
+            return None
+        if parent.name.lower().removesuffix(".exe") in names:
+            return parent
+        entry = parent
+    return None
+
+
 def kill(processes, system):
     """End these processes with their trees and nothing else. Returns the processes that still run afterwards."""
     for process in processes:
