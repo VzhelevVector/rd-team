@@ -1,4 +1,9 @@
 # Changelog
 
-## 0.0.1 (in development)
-- Plugin skeleton and session-start hook.
+## 0.1.0
+First version for the Copilot CLI on Windows.
+- `/rd-team`: menu, help, free text, start, stop, pause, status, questions
+- 11 roles; Reviewer and Advisor run on a model of another maker than Builder
+- State files, checked handoffs, fresh sessions before the context is full, recovery after a crash
+- Quality gate against patches that only please the tests; auto-merge with conditions; Perforce descriptions
+- Monthly credit budget, lock for Vectorworks, metrics, Retro

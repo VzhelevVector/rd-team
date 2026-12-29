@@ -72,8 +72,10 @@ class System:
 
     def run_shell(self, command, cwd, log):
         """Exit code of a command line of the project; its output goes to the log file."""
+        # Without compiled copies a Python project can never be judged by code from before the last edit.
+        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
         with open(log, "wb") as stream:
-            return subprocess.run(command, shell=True, cwd=cwd, stdin=subprocess.DEVNULL, stdout=stream,
+            return subprocess.run(command, shell=True, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=stream,
                                   stderr=subprocess.STDOUT).returncode
 
     def credits_used(self):

@@ -12,8 +12,8 @@ In PowerShell put `& ` in front of it.
 - **State.** What is not in a file is lost. After every step overwrite {state} with three lines: `Doing:`, `Done:`,
   `Next:`.
 - **Handoff.** Write one at the end of your task and before you stop, pause or refresh.
-  Copy the handoff template to a file in the team folder, fill in every section, run `rdteam handoff <file>`. For roles
-  that only read, the report is the handoff.
+  Copy the handoff template to a file in the team folder, fill in every section, run `rdteam handoff <file>`. Roles
+  that only read write no handoff: their report is enough.
 - **Context.** After each larger step get your used context (`get_context_remaining`, if you have that tool) and run
   `rdteam context <percent used>`. If it prints REFRESH, do what it says.
 - **End.** Lead: `rdteam leave` closes this session after a stop. A headless role simply ends with its report as

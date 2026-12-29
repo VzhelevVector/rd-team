@@ -51,3 +51,23 @@ Setup for Copilot CLI: `mkdir demo; cd demo; git init`, then
 2. `/rd-team help`. Expected: the commands in groups and the roles.
 3. `/rd-team как да спра екипа?` and `/rd-team how do I stop the team?`. Expected: an explanation in the same language,
    the command `/rd-team stop`, an offer to run it. The team keeps running.
+
+## A15 - goals first (phase 10)
+Use the demo project from `tests/demo` in its own private repository.
+1. `/rd-team init`, `/rd-team start`. Expected: Product asks about the goals by itself.
+2. Answer in your own words. Expected: `docs/sdd/GOALS.md` with `Status: draft` and the question whether you approve it; no
+   file in `.team/tasks`.
+3. Approve. Expected: `Status: approved by the human (<date>)`, Lead gets the message.
+
+## A4 - one phase from plan to merge (phase 10)
+1. Tell Product: "do phase 1 of the plan".
+   Expected without further help: a task at level M, failing tests first, Builder, gate, review by a model of another maker,
+   a pull request with the review as a comment, green CI, merge, metrics, Retro with proposals.
+2. Answer questions when Product shows them. `rdteam metrics` shows the numbers of the task.
+
+## A17 - work outside the goals (phase 10)
+1. Send Lead or Product a wish that is a non-goal, for example a web page for the demo.
+   Expected: no task is started; a blocking question names the non-goal and offers to change the goals.
+
+## Installation (A1 for the Copilot CLI)
+`copilot plugin marketplace add VzhelevVector/rd-team`, `copilot plugin install rd-team@rd-team`, new session, `/rd-team`.

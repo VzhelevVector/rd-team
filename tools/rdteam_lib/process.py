@@ -9,12 +9,13 @@ def is_alive(process, system):
     return process["created"] is not None and system.created(process["pid"]) == process["created"]
 
 
-def own_tree(processes, table):
-    """The given processes that still run and everything below them, parents first.
+def own_tree(processes, table, without=()):
+    """The given processes that still run and everything below them, parents first. Processes whose PID is in
+    "without" are left out together with everything below them.
     A child is never older than its parent; an older one belonged to an earlier owner of the parent's PID."""
     ours = {(p["pid"], p["created"]) for p in processes}
     tree = [entry for entry in table if (entry.pid, entry.created) in ours]
-    seen = {entry.pid for entry in tree}
+    seen = {entry.pid for entry in tree} | set(without)
     for parent in tree:
         for entry in table:
             if (entry.parent == parent.pid and entry.pid not in seen
