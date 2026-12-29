@@ -21,7 +21,8 @@ Later changes to goals or spec need the human's approval and a dated entry in `d
 ## Questions from the team
 Keep `rdteam wait` running as a background shell command; it wakes you when a role asks something.
 Show the question with its options and default, then pass the answer on: `rdteam answer <O-number> "..."`.
-Blocking questions first. Do not answer for the human unless the answer is already in the goals, spec or decisions.
+A decision that settles an open question goes back with `rdteam answer`, not
+only with `send`: until then the question counts as open and blocks the merge. Blocking questions first. Do not answer for the human unless the answer is already in the goals, spec or decisions.
 
 Proposals from Retro are questions too. When the human agrees: `rdteam add-rule <role or all> "<rule>"`.
 

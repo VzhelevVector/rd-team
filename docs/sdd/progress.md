@@ -78,6 +78,19 @@
   Decisions: metrics are derived from the task record, so bugs found later still count; credits are given twice: of the
   task's roles (exact, without Lead) and of the whole account meanwhile; Retro's proposals become project rules in
   `.team/rules/` and only the human adds them; the Ask tab is an ordinary chat of the human outside the team.
+- 2026-12-29: phase 10 implemented on branch `phase-10-demo-docs-release`: README, QUICKSTART, demo project, version 0.1.0.
+- 2026-12-29: live checks in the private repository `rd-team-demo` (Copilot CLI 1.0.129, headless Product chat):
+  A15 passed (draft, approval, no task before it). A4 passed: 18 minutes, level M, failing tests first, 3 review rounds
+  (Reviewer found slow matching and the digit limit of Python), pull request merged by Lead with green CI, metrics, Retro;
+  214 credits for the roles, 745 for the whole account in that time. A17 passed: Lead refused a web page, a non-goal, with a
+  blocking question. A7 again passed. Marketplace install from the working copy works.
+  Found by the demo and fixed with tests: Lead's record contained the processes of its workers, so a crash of Lead would
+  have ended healthy workers; a question that was settled by a message stayed open and blocked the merge; the gate did not
+  say that uncommitted changes do not count for the merge.
+- 2026-12-29: CI of PR #8 failed on macOS for a real reason: Python used its compiled copy of the code from before a quick edit
+  (same size, same second). The gate now runs without compiled copies; a deterministic test covers it.
+- 2026-12-29: the human allowed merging. PR #1 to #6 are merged. Phases 3 to 9 ticked. Several macOS jobs were cancelled by
+  GitHub because no runner was free; their code is contained in later pull requests that passed on macOS.
 
 ## Handoff 2026-12-29 (phase 1 code done, macOS CI pending)
 - Goal: build all 12 phases one after another without asking for approval between them. Claude Code and macOS get
