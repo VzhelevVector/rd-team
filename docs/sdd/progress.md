@@ -9,6 +9,28 @@
 - 2026-12-29: Q1-Q3 answered (all proposed defaults accepted). plan.md (12 phases) and tests.md written.
   Next: human approves the plan.
 - 2026-12-29: plan approved for all 12 phases, including Claude Code and macOS without live checks (human tests later).
+- 2026-12-29: phase 1 implemented (commit 5bf4159): 4 tests pass locally, CI green on Windows 3.10/3.12; macOS jobs
+  still queued. Spike (a)-(c) = yes, see research.md section 14. The hook tests were not run against a version
+  without the hook.
+
+## Handoff 2026-12-29 (phase 1 code done, macOS CI pending)
+- Goal: build all 12 phases one after another without asking for approval between them. Claude Code and macOS get
+  code + automated tests + live steps in `tests/live/README.md`, marked "not verified live"; the human tests them later.
+- State: plugin skeleton, `tools/rdteam.py` + package `tools/rdteam_lib/` (cli.py, hook.py), tests/test_plugin.py, CI.
+  Phase 1 box is not ticked: macOS CI result is missing.
+- Decisions: package is `rdteam_lib` (plan says `tools/rdteam/`, which would clash with rdteam.py); plugin agents
+  are started as `rd-team:team-<role>`; context % comes from `get_context_remaining`, no status line;
+  `init` checks the `contextManagementTools` setting.
+- Tests: `.venv\Scripts\python -m pytest` -> 4 passed. Live: `copilot --plugin-dir <repo> --allow-all --no-ask-user -s -p ...`
+  in a throwaway Git folder (`%TEMP%\rdteam-spike`, can be deleted).
+- For phase 2 read F:\tools\run_agent.py lines 160-510 (records, processes, keep-awake); its POSIX code reads /proc,
+  which macOS does not have -> use `ps`. Lines 513-590 = budget (phase 3), 593-1147 = launch/stop/tabs (phase 5).
+- Next step: check CI of the latest commit; if macOS is green tick phase 1, otherwise fix it; then phase 2.
+
+### Start the next session
+rd-team, project C:\Users\Vladislav Zhelev\rd-team. The plan is approved for all 12 phases. Read the latest handoff in
+docs\sdd\progress.md, then plan.md and tests.md. Check the CI, finish phase 1 and continue with phase 2 and every following
+phase without waiting for approval between phases.
 
 ## Handoff 2026-12-29 (plan written)
 - State: spec approved, research accepted, plan.md approved (all phases); no code yet.
