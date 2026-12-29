@@ -5,6 +5,7 @@ from pathlib import Path
 from .config import find_project
 from .errors import Refused
 from .memory import Memory
+from .roles import check_known
 
 
 def session_start(env, payload):
@@ -14,10 +15,16 @@ def session_start(env, payload):
         return ""
     try:
         project = find_project(env.get("RDTEAM_PROJECT") or Path.cwd())
-        context = Memory(project).start_context(role, env.get("RDTEAM_RUN")) if project else None
+        check_known([role], "RDTEAM_ROLE")
+        context = _team_context(project, role, env.get("RDTEAM_RUN")) if project else None
     except Refused as problem:
-        context = f"rd-team session. Your role: {role}. The project settings are damaged: {problem}"
+        context = f"rd-team session. Your role: {role}. The team files have a problem: {problem}"
     return render(context or f"rd-team session. Your role: {role}. This folder has no .team/team.json.", env)
+
+
+def _team_context(project, role, run_id):
+    memory = Memory(project)
+    return memory.start_context(memory.records.load(run_id) if run_id else {"id": "-", "role": role})
 
 
 def render(context, env):

@@ -4,6 +4,7 @@ import os
 import signal
 import subprocess
 import time
+from contextlib import contextmanager
 
 COLUMNS = "pid=,ppid=,stat=,lstart=,comm="
 
@@ -44,3 +45,18 @@ def terminate(pid, expected_created, force=False):
     except OSError:
         return False
     return True
+
+
+@contextmanager
+def keep_awake(display):
+    # -w: caffeinate also ends when this process is killed.
+    try:
+        helper = subprocess.Popen(["caffeinate", "-di" if display else "-i", "-w", str(os.getpid())])
+    except OSError:
+        yield
+        return
+    try:
+        yield
+    finally:
+        helper.terminate()
+        helper.wait()

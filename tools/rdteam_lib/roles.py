@@ -19,6 +19,10 @@ def _models():
     return read_json(TEMPLATES / "models.json")
 
 
+def is_headless(role):
+    return load_roles()[role]["launch"] == "headless"
+
+
 def check_known(names, where):
     unknown = [name for name in names if name not in load_roles()]
     if unknown:

@@ -79,6 +79,7 @@ class Team:
         self.root.mkdir()
         write_json(self.root / ".team" / "team.json", {"project": "demo", "vcs": "git"})
         self.lines = []
+        self.sessions = {}
         self.next_pid = 1000
         self.system.on_open_tab = self.tab_opens
 
@@ -99,11 +100,17 @@ class Team:
     def text(self):
         return "\n".join(self.lines)
 
+    def env(self, role):
+        """Environment of a running session of this role; always the same session."""
+        if role not in self.sessions:
+            self.sessions[role] = self.add_worker(role)["id"]
+        return {"RDTEAM_ROLE": role, "RDTEAM_RUN": self.sessions[role]}
+
     def live(self):
         return {rec["role"]: rec for rec in self.lifecycle.records.live(self.system)}
 
-    def add_worker(self, role="builder"):
-        rec = self.lifecycle.records.create(role, self.system)
+    def add_worker(self, role="builder", task=None):
+        rec = self.lifecycle.records.create(role, self.system, task=task)
         self.next_pid += 1
         return self.lifecycle.records.claim(rec["id"], self.system.add(self.next_pid))
 

@@ -24,6 +24,11 @@ def own_tree(processes, table):
     return tree
 
 
+def program(entry):
+    """Program name without the Windows ending."""
+    return entry.name.lower().removesuffix(".exe")
+
+
 def ancestor(pid, names, table):
     """The nearest process above this one with one of these program names (without .exe), or None."""
     by_pid = {entry.pid: entry for entry in table}
@@ -33,7 +38,7 @@ def ancestor(pid, names, table):
         parent = by_pid.get(entry.parent)
         if not parent or parent.created is None or entry.created is None or parent.created > entry.created:
             return None
-        if parent.name.lower().removesuffix(".exe") in names:
+        if program(parent) in names:
             return parent
         entry = parent
     return None

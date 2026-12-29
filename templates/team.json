@@ -11,5 +11,6 @@
   "protected_paths": [],
   "review_rounds": 3,
   "advisor_calls": 3,
-  "keep_handoffs": 5
+  "keep_handoffs": 5,
+  "refresh_at": 50
 }

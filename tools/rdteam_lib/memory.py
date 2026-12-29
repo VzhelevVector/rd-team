@@ -8,6 +8,8 @@ from .config import TEMPLATES, goals_state
 from .errors import Refused
 from .files import read_text, write_text
 from .mailbox import Mailbox, format_message
+from .records import Records
+from .roles import is_headless
 
 MAX_INJECTED_CHARS = 6000
 HANDOFF_TIME = "%Y%m%d-%H%M%S-%f"  # file names sort by age
@@ -33,15 +35,31 @@ class Memory:
     def __init__(self, project):
         self.project = project
         self.mailbox = Mailbox(project.team_dir)
+        self.records = Records(project.team_dir)
 
-    def state_path(self, role):
-        return self.project.team_dir / "state" / f"{role}.md"
+    def state_path(self, rec):
+        """Lead has one state for good; headless roles have one per session, because several may run in parallel."""
+        name = rec["id"] if is_headless(rec["role"]) else rec["role"]
+        return self.project.team_dir / "state" / f"{name}.md"
 
     def handoff_dir(self, role):
         return self.project.team_dir / "handoffs" / role
 
     def latest_handoff(self, role):
-        return max(self.handoff_dir(role).glob("*.md"), key=lambda p: p.name, default=None)
+        return max(self.handoffs(role), default=None)
+
+    def handoffs(self, role):
+        return sorted(self.handoff_dir(role).glob("[0-9]*.md"), key=lambda p: p.name)
+
+    def earlier_work(self, rec):
+        """(state file, handoff) this session continues from. A headless role continues only its own task."""
+        if not is_headless(rec["role"]):
+            return self.state_path(rec), self.latest_handoff(rec["role"])
+        same_task = [r for r in self.records.all() if rec.get("task") and r["role"] == rec["role"]
+                     and r.get("task") == rec["task"] and r["id"] != rec["id"]]
+        if not same_task:
+            return None, None
+        return self.state_path(same_task[-1]), same_task[-1].get("handoff")
 
     def save_handoff(self, role, draft, now):
         """Check the draft and move it to the handoffs of the role."""
@@ -55,17 +73,18 @@ class Memory:
         draft.unlink()
         return path
 
-    def is_current(self, role, handoff):
-        """False when the role worked on after it wrote the handoff."""
-        state = self.state_path(role)
-        return not state.exists() or state.stat().st_mtime <= Path(handoff).stat().st_mtime
+    def is_current(self, rec):
+        """Whether the session wrote a handoff and did not work on afterwards."""
+        if not rec.get("handoff"):
+            return False
+        return not _is_newer(self.state_path(rec), rec["handoff"])
 
-    def start_context(self, role, run_id):
+    def start_context(self, rec):
         """Rules, goals, state and last handoff for a new team session."""
-        project = self.project
+        project, role = self.project, rec["role"]
         rules = read_text(TEMPLATES / "session-rules.md")
-        values = {"role": role, "run": run_id or "-", "root": project.root, "documents": project.sdd_dir,
-                  "team": project.team_dir, "state": self.state_path(role), "templates": TEMPLATES,
+        values = {"role": role, "run": rec["id"], "root": project.root, "documents": project.sdd_dir,
+                  "team": project.team_dir, "state": self.state_path(rec), "templates": TEMPLATES,
                   "command": f'"{sys.executable}" "{LAUNCHER}"'}
         for name, value in values.items():
             rules = rules.replace("{" + name + "}", str(value))
@@ -75,11 +94,13 @@ class Memory:
             parts.append(_excerpt("Goals", project.goals_path))
         else:
             parts.append(f"# Goals\nGOALS.md is {goals}: no work starts before the human approves the goals.")
-        if self.state_path(role).exists():
-            parts.append(_excerpt("Your last state", self.state_path(role)))
-        handoff = self.latest_handoff(role)
+        state, handoff = self.earlier_work(rec)
         if handoff:
             parts.append(_excerpt("Your last handoff", handoff))
+        if state and state.exists():
+            parts.append(_excerpt("Your last state", state))
+            if handoff and _is_newer(state, handoff):
+                parts.append("The state is newer than the handoff: do not repeat the steps it lists as done.")
         if role == "lead":
             # A message is settled only when a later handoff covers it; Lead may have ended before it acted on it.
             saved = datetime.strptime(handoff.stem, HANDOFF_TIME).isoformat() if handoff else None
@@ -87,6 +108,10 @@ class Memory:
             if messages:
                 parts.append("# Messages since your last handoff\n" + "\n".join(map(format_message, messages)))
         return "\n\n".join(parts)
+
+
+def _is_newer(path, than):
+    return path.exists() and path.stat().st_mtime > Path(than).stat().st_mtime
 
 
 def _excerpt(title, path):

@@ -23,3 +23,16 @@ Setup for Copilot CLI: `mkdir demo; cd demo; git init`, then
 1. With the team running, say in the Lead tab: "ask the human with a blocking question which color to use".
    Expected: a system notification; Product shows the question by itself.
 2. Answer in Product. Expected: Lead receives the answer without any action in its tab.
+
+## A5 - Lead is killed in the middle of a task (phase 7)
+1. Give Lead a task with several steps, for example: write a file, ask a blocking question, write a second file.
+2. When the question is there, end the Lead session hard: end its processes in the task manager, once all of them and
+   once only the launcher (`python ... session`) and the outer `copilot`.
+   Expected: `rdteam status` says that Lead ended unexpectedly.
+3. `/rd-team start`. Expected: exactly one Lead session (Copilot: two `copilot` processes); it continues after the
+   finished steps and does not ask the question again.
+
+## A6 - Lead continues in a fresh session (phase 7)
+1. Set `"refresh_at": 20` in `.team/team.json` and tell Lead to report its context.
+   Expected: a new handoff, a second Lead tab, and the first tab closes about 20 seconds later.
+2. Set the value back to 50.

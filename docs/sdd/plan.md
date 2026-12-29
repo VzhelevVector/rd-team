@@ -87,8 +87,8 @@ Done when: a question from Lead shows in Product with a notification, and the an
 Goal: no session loses its place. Serves: R15, R16, R18–R20, R46; A5, A6.
 Tasks:
 - `memory.py` (state, handoff validation, latest handoff), session-start hook loads `GOALS.md` + `state.md` +
-  latest handoff, `refresh` (handoff → new session → close old; trigger from the phase 1 result, override
-  `RDTEAM_REFRESH_AT`), heartbeat, reconcile on `start` after a crash or reboot, `keep_awake`, `cleanup`.
+  latest handoff, `refresh` (handoff → new session → close old; trigger from the phase 1 result, limit
+  `refresh_at` in team.json), heartbeat, reconcile on `start` after a crash or reboot, `keep_awake`, `cleanup`.
 Tests: `test_incomplete_handoff_is_rejected`, `test_hook_loads_goals_state_and_latest_handoff`,
 `test_refresh_closes_old_only_after_new_is_alive`, `test_start_recovers_dead_lead`,
 `test_cleanup_never_deletes_decisions_or_progress`.
