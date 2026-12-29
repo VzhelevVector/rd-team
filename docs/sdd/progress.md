@@ -62,6 +62,16 @@
   a refreshed session may refresh again only after 10 % more context, because sessions start with about 25 % used;
   headless roles have a state per session and get only the handoff of their own task; only working roles keep the
   machine awake, Lead does not; machine and screen stay awake only for roles that use Vectorworks.
+- 2026-12-29: phase 8 implemented on branch `phase-8-gate-and-delivery`: `gate.py`, `tasks.py`, `delivery.py`, `vcs.py`,
+  `worktrees.py`; commands `task`, `gate`, `accept-flag`, `review`, `merge`, `cl-description`, `auto-merge`, `worktree`.
+  208 tests pass on Windows; 16 deliberate breaks were each caught.
+- 2026-12-29: live A12 passed (Copilot CLI 1.0.129): with a seeded `if grams == 3000` and green tests, Verifier failed the
+  gate and Reviewer (GPT) blocked; Builder then changed the general rule and Reviewer approved.
+  Decisions: every event of a task is kept in order, limits are derived from it; running the same code again is no new
+  attempt; gate and review count only for the committed revision that is merged; a flag is accepted only with a reason
+  and never by Builder; an answer of the human to a question of the task allows new attempts; without CI in the project
+  the gate is the proof; level S needs a review too before Lead may merge.
+  Open: the output format of real `p4` commands was not checked against a server (no client on this machine).
 
 ## Handoff 2026-12-29 (phase 1 code done, macOS CI pending)
 - Goal: build all 12 phases one after another without asking for approval between them. Claude Code and macOS get
