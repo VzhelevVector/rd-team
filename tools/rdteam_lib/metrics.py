@@ -33,7 +33,7 @@ def measure(task, credits_roles, credits_now, now):
 
     return {"task": task["id"], "title": task["title"], "goal": task["goal"], "level": task["level"],
             "minutes": round((now - datetime.fromisoformat(task["started"])).total_seconds() / 60),
-            "credits_roles": round(credits_roles, 1), "credits_account": account,
+            "credits_roles": None if credits_roles is None else round(credits_roles, 1), "credits_account": account,
             "review_rounds": count("review", role="reviewer"), "gate_runs": count("gate", expect_fail=False),
             "gate_failures": count("gate", expect_fail=False, passed=False), "ci_failures": count("CI failure"),
             "advisor_calls": count("advisor"), "human_interventions": count("human"),

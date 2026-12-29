@@ -51,7 +51,7 @@ def test_alarm_once_per_level_per_month(tmp_path):
         with pytest.raises(Refused):
             budget.check(system, tmp_path)
     assert len(system.notifications) == 3
-    system.start = datetime(2027, 1, 2)
+    system.began = datetime(2027, 1, 2)
     system.credits = 81_000
     budget.check(system, tmp_path)
     assert len(system.notifications) == 4

@@ -18,7 +18,7 @@ class FakeSystem:
         self.terminated = []
         self.unkillable = set()
         self.elapsed = 0.0
-        self.start = datetime(2026, 12, 29, 12, 0, 0)
+        self.began = datetime(2026, 12, 29, 12, 0, 0)
         self.credits = 1000
         self.notifications = []
         self.commands = {}  # program name -> (exit code, output), or a function of the arguments
@@ -66,7 +66,7 @@ class FakeSystem:
         return True
 
     def now(self):
-        return self.start + timedelta(seconds=self.elapsed)
+        return self.began + timedelta(seconds=self.elapsed)
 
     def monotonic(self):
         return self.elapsed

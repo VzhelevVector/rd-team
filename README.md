@@ -8,7 +8,7 @@ New here? [QUICKSTART.md](QUICKSTART.md) is one page.
 
 | | Copilot CLI | Claude Code |
 |---|---|---|
-| Windows | works, tested live | planned |
+| Windows | works, tested live | built with automated tests, **not verified live** |
 | macOS | planned | planned |
 
 ## The core principle: fix the formula, not the test
@@ -19,7 +19,7 @@ blocked: by the quality gate, by Verifier and by Reviewer.
 
 ## Requirements
 
-- GitHub Copilot CLI
+- GitHub Copilot CLI or Claude Code
 - Python 3.10 or newer as `python` on the PATH. No packages are needed.
 - For Git projects: `git`, and the GitHub CLI `gh`, signed in, for pull requests and for the credit budget
 - Windows Terminal (without it the team opens ordinary console windows)
@@ -33,6 +33,25 @@ Recommended once, inside Copilot: `/settings contextManagementTools on`. It lets
 restart with a clean one. Without it, you paste one `/clear` line at the start.
 
 Update with `copilot plugin update rd-team`, remove with `copilot plugin uninstall rd-team`.
+
+### Claude Code
+
+> Not verified live yet. The steps for a check are in `tests/live/README.md`.
+
+    claude plugin marketplace add VzhelevVector/rd-team
+    claude plugin install rd-team@rd-team
+
+What is different there:
+
+- The command is `/rd-team:rd-team`, for example `/rd-team:rd-team start`.
+- At the start you paste two lines, `/clear` and `/rd-team:product`; then the chat is Product.
+- Reviewer and Advisor need a model of another maker. If the Copilot CLI is installed, they run there. Otherwise they use
+  another Claude model and the team warns you.
+- Credits are not tracked: there is no budget check, and the metrics show "unknown".
+- The team sessions use the permission mode `bypassPermissions`. Claude Code asks once whether you accept that mode: start
+  `claude --permission-mode bypassPermissions` yourself before the first `start`.
+- The sessions cannot measure their context, so Lead changes to a fresh session after every task.
+- On Windows, Git for Windows has to be installed: Claude Code runs the start hook of the plugin in Git Bash.
 
 ### What the team is allowed to do
 
@@ -150,6 +169,7 @@ computer run `/rd-team start`: it ends leftovers and tells the new Lead what was
 |---|---|
 | `project` | name in titles and messages |
 | `vcs` | `git` or `perforce` |
+| `host` | the tool that runs the team: `auto` (the one you start it from), `copilot` or `claude` |
 | `sdd_dir` | documents folder; default `docs/sdd` for Git, `~/SDD/<project>` for Perforce |
 | `build` | build commands, run before the tests |
 | `test` | test commands; the gate needs at least one |

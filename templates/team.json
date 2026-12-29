@@ -1,6 +1,7 @@
 {
   "project": "",
   "vcs": "git",
+  "host": "auto",
   "sdd_dir": "docs/sdd",
   "build": [],
   "test": [],

@@ -3,7 +3,7 @@ import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import budget, copilot_cli, process, roles
+from . import budget, hosts, process, roles
 from .config import goals_state
 from .delivery import Delivery
 from .errors import Refused
@@ -26,7 +26,6 @@ EARLY_SECONDS = 10  # the CLI starts its inner processes in this time; later cha
 LOOK_SECONDS = 10
 MIN_CONTEXT_WORK = 10  # % of the context a refreshed session uses before it may refresh again
 CLI_NAMES = ("copilot", "claude", "node")
-HOST = "copilot"
 
 LEAD_BRIEF = """The human started the team. Continue from your state and your last handoff, which you received at the
 start of this session. If there is none, begin with "Before any work" in your instructions."""
@@ -40,7 +39,8 @@ def awake_mode(rec):
 
 
 class Lifecycle:
-    def __init__(self, project, system, home):
+    def __init__(self, project, system, home, host="copilot"):
+        self.host = host
         self.project = project
         self.system = system
         self.home = Path(home)
@@ -70,21 +70,28 @@ class Lifecycle:
             self.tasks.check_may_continue(task)
 
     def start_task(self, name, title, goal, level, head):
-        self.tasks.start(name, title, goal, level, head, self.system.now(), self.system.credits_used())
+        self.tasks.start(name, title, goal, level, head, self.system.now(), self._account_credits())
 
     def finish_task(self, name):
         """The numbers are stored now, because cleanup removes the files they come from."""
         now = self.system.now()
         self.tasks.check_may_continue(name)
         self.tasks.add_event(name, "finished", now, {"finished": now.isoformat()},
-                             credits_roles=self._credits_of_roles(name), credits_now=self.system.credits_used())
+                             credits_roles=self._credits_of_roles(name), credits_now=self._account_credits())
+
+    def _account_credits(self):
+        return self.system.credits_used() if hosts.adapter(self.host).TRACKS_CREDITS else None
 
     def _credits_of_roles(self, name):
-        return sum(session_credits(self.usage_path(rec["id"])) for rec in self.records.all() if rec.get("task") == name)
+        """None when a part of the work ran in a tool that does not report credits."""
+        sessions = [rec for rec in self.records.all() if rec.get("task") == name]
+        if not all(hosts.adapter(rec["host"]).TRACKS_CREDITS for rec in sessions if "host" in rec):
+            return None
+        return sum(session_credits(self.usage_path(rec["id"])) for rec in sessions)
 
     def metrics(self, name):
         task = self.tasks.load(name)
-        credits_now = None if task["finished"] else self.system.credits_used()
+        credits_now = None if task["finished"] else self._account_credits()
         return measure(task, self._credits_of_roles(name), credits_now, self.system.now())
 
     def brief_path(self, run_id):
@@ -103,9 +110,19 @@ class Lifecycle:
 
     # --- one session
 
-    def create_session(self, role, brief, max_credits, cwd=None, program=None, task=None, **fields):
-        rec = self.records.create(role, self.system, task=task, cwd=str(cwd or self.project.root), program=program,
-                                  max_credits=max_credits,
+    def host_for(self, role, host):
+        """(tool, warning) for a role. Reviewer and Advisor need a model of another maker, which Claude Code does not
+        have; the Copilot CLI has one, if it is installed."""
+        overrides = self.project.config["models"]
+        if (role in roles.INDEPENDENT_ROLES and role not in overrides and host == "claude"
+                and self.system.which(hosts.adapter("copilot").PROGRAM)):
+            return "copilot", None
+        return host, roles.family_warning(role, host, overrides)
+
+    def create_session(self, role, brief, max_credits, cwd=None, host=None, task=None, **fields):
+        host = host or self.host
+        rec = self.records.create(role, self.system, task=task, cwd=str(cwd or self.project.root), host=host,
+                                  program=self.system.which(hosts.adapter(host).PROGRAM), max_credits=max_credits,
                                   vectorworks=role in self.project.config["vectorworks_roles"], **fields)
         write_text(self.brief_path(rec["id"]), brief)
         return rec
@@ -123,14 +140,14 @@ class Lifecycle:
             if rec["vectorworks"]:
                 self.vectorworks.acquire(run_id, self.project.root, role, [me], self.system)
             # The prompt stays short and plain: a .cmd starter would change quotes and line breaks.
-            argv = copilot_cli.build_argv(
-                role, roles.model_for(role, HOST, self.project.config["models"]),
+            argv = hosts.adapter(rec["host"]).build_argv(
+                role, roles.model_for(role, rec["host"], self.project.config["models"]),
                 f"Your brief is in the file {self.brief_path(run_id)} - read it and do it.", interactive=interactive,
                 title=f"{self.project.config['project']} {role}", usage_file=self.usage_path(run_id),
                 max_credits=rec["max_credits"], env=env)
             if rec["program"]:
                 argv[0] = rec["program"]
-            child_env = {**env, "RDTEAM_ROLE": role, "RDTEAM_RUN": run_id, "RDTEAM_PROJECT": str(self.project.root),
+            child_env = {**hosts.child_environment(env), "RDTEAM_HOST": rec["host"], "RDTEAM_ROLE": role, "RDTEAM_RUN": run_id, "RDTEAM_PROJECT": str(self.project.root),
                          "RDTEAM_TASK": rec["task"] or ""}
             child = self.system.start(argv, rec["cwd"], child_env, None if interactive else report)
             cli = {"pid": child.pid, "created": self.system.created(child.pid)}
@@ -187,14 +204,15 @@ class Lifecycle:
 
     # --- the team
 
-    def check_can_start(self, role, unknown_ok=False):
+    def check_can_start(self, role, unknown_ok=False, host=None):
         """All reasons not to open a session, checked before anything is opened. Returns the credits it may use."""
-        status = budget.check(self.system, self.home, unknown_ok)
+        tracks_credits = hosts.adapter(host or self.host).TRACKS_CREDITS
+        status = budget.check(self.system, self.home, unknown_ok) if tracks_credits else None
         if role in self.project.config["vectorworks_roles"]:
             holder = self.vectorworks.holder(self.system)
             if holder:
                 raise Refused(f"Vectorworks is used by {holder['role']} in {holder['project']}.")
-        return None if status.remaining is None else int(status.remaining)
+        return int(status.remaining) if status and status.remaining is not None else None
 
     def start(self, unknown_ok=False):
         """Open Lead if it does not run. Returns (Lead's record, True if it was opened now)."""
@@ -258,8 +276,7 @@ class Lifecycle:
         return used >= limit
 
     def open_lead(self, credits, news="", refreshed_from=None):
-        rec = self.create_session("lead", LEAD_BRIEF + news, credits,
-                                  program=self.system.which(copilot_cli.PROGRAM), refreshed_from=refreshed_from)
+        rec = self.create_session("lead", LEAD_BRIEF + news, credits, refreshed_from=refreshed_from)
         self.system.open_tab(f"{self.project.config['project']} - Lead", self.project.root,
                              [sys.executable, str(LAUNCHER), "session", rec["id"]])
         deadline = self.system.monotonic() + TAB_TIMEOUT_SECONDS
@@ -357,12 +374,12 @@ class Lifecycle:
 
     def open_question_tab(self, env):
         """A plain chat for side questions. It belongs to the human: no record, never closed by us."""
-        name = self.project.config["project"]
-        argv = copilot_cli.build_ask_argv(
+        name, tool = self.project.config["project"], hosts.adapter(self.host)
+        argv = tool.build_ask_argv(
             f"{name} questions", "The human has side questions about this project. Read only, change no files. The state "
             f"of the AI team that works here: run python {LAUNCHER} status. Greet the human in one line.", env)
         self.system.open_tab(f"{name} - Ask", self.project.root,
-                             [self.system.which(copilot_cli.PROGRAM) or argv[0], *argv[1:]])
+                             [self.system.which(tool.PROGRAM) or argv[0], *argv[1:]])
 
     def pause(self):
         self._set(self.pause_flag)
@@ -419,7 +436,10 @@ class Lifecycle:
         if questions:
             lines.append("Waiting for the human:")
             lines += [f"  {format_message(question)}" for question in questions]
-        lines.append(budget.read_status(self.system, self.home).line())
+        if hosts.adapter(self.host).TRACKS_CREDITS:
+            lines.append(budget.read_status(self.system, self.home).line())
+        else:
+            lines.append("Credits: not tracked for Claude Code")
         return lines
 
     def _team_state(self, live):
