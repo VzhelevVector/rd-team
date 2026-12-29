@@ -1,0 +1,13 @@
+{
+  "lead": {"core": true, "launch": "tab", "writes": "documents", "job": "orchestrator: plans the steps, delegates, keeps the status"},
+  "product": {"core": true, "launch": "current", "writes": "documents", "job": "your chat: goals, spec, decisions, questions, commands"},
+  "builder": {"core": true, "launch": "headless", "writes": "code", "job": "the only code writer"},
+  "verifier": {"core": true, "launch": "headless", "writes": "tests", "job": "failing tests first, then the quality gate"},
+  "reviewer": {"core": true, "launch": "headless", "writes": "nothing", "job": "independent review on another model family"},
+  "advisor": {"core": false, "launch": "headless", "writes": "nothing", "job": "2-3 other approaches when someone is stuck"},
+  "researcher": {"core": false, "launch": "headless", "writes": "nothing", "job": "time-boxed questions about code, docs and tools"},
+  "security": {"core": false, "launch": "headless", "writes": "nothing", "job": "security review of a change"},
+  "domain-qa": {"core": false, "launch": "headless", "writes": "tests", "job": "end-to-end checks in the real application"},
+  "doc-writer": {"core": false, "launch": "headless", "writes": "documents", "job": "large documents and README"},
+  "retro": {"core": false, "launch": "headless", "writes": "nothing", "job": "lessons and improvement proposals after a phase"}
+}

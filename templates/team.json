@@ -6,6 +6,7 @@
   "test": [],
   "on_demand_roles": ["advisor", "researcher", "security", "doc-writer", "retro"],
   "vectorworks_roles": [],
+  "models": {},
   "auto_merge": true,
   "protected_paths": [],
   "review_rounds": 3,
