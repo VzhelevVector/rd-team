@@ -8,6 +8,7 @@ from .config import goals_state
 from .errors import Refused
 from .files import write_text
 from .locks import VwLock, file_lock
+from .mailbox import format_message
 from .memory import LAUNCHER, Memory
 from .records import Records
 
@@ -29,6 +30,7 @@ class Lifecycle:
         self.home = Path(home)
         self.records = Records(project.team_dir)
         self.memory = Memory(project)
+        self.mailbox = self.memory.mailbox
         self.vectorworks = VwLock(home)
         self.stop_flag = project.team_dir / "STOP"
         self.pause_flag = project.team_dir / "PAUSE"
@@ -240,6 +242,10 @@ class Lifecycle:
         holder = self.vectorworks.holder(self.system)
         if holder:
             lines.append(f"Vectorworks: used by {holder['role']} in {holder['project']}")
+        questions = self.mailbox.open_questions()
+        if questions:
+            lines.append("Waiting for the human:")
+            lines += [f"  {format_message(question)}" for question in questions]
         lines.append(budget.read_status(self.system, self.home).line())
         return lines
 

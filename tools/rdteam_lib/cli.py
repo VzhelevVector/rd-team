@@ -8,16 +8,18 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import budget, hook, roles, setup
+from . import budget, hook, process, roles, setup
 from .config import find_project
 from .errors import Refused
 from .files import read_text
-from .lifecycle import HOST, Lifecycle
+from .lifecycle import CLI_NAMES, HOST, Lifecycle
 from .locks import team_home
+from .mailbox import format_message
 from .system import System
 
 EXIT_REFUSED = 2
 STOP_TIMEOUT_SECONDS = 300
+WAIT_POLL_SECONDS = 2
 
 
 @dataclass
@@ -44,6 +46,11 @@ class Context:
         if not project:
             raise Refused(f"There is no team in {self.cwd} yet. Run 'rdteam init' first.")
         return Lifecycle(project, self.system, self.home)
+
+
+def text_argument(value):
+    """Long texts come from a file: @path."""
+    return read_text(value[1:]) if value.startswith("@") else value
 
 
 def human_only(ctx, action):
@@ -139,8 +146,7 @@ def cmd_run_role(args, ctx):
     warning = roles.family_warning(args.role, HOST, team.project.config["models"])
     if warning:
         ctx.out(warning)
-    brief = read_text(args.brief[1:]) if args.brief.startswith("@") else args.brief
-    rec = team.create_session(args.role, brief, credits, cwd=args.cwd, task=args.task)
+    rec = team.create_session(args.role, text_argument(args.brief), credits, cwd=args.cwd, task=args.task)
     code = team.run_session(rec["id"], ctx.env)
     report = team.report_path(rec["id"])
     ctx.out(f"{args.role} ended with exit code {code}. Report ({report}):")
@@ -158,6 +164,64 @@ def cmd_handoff(args, ctx):
 def cmd_leave(args, ctx):
     ctx.team().leave(ctx.run_id)
     ctx.out("This session closes in a few seconds. Do nothing more.")
+
+
+def cmd_send(args, ctx):
+    message = ctx.team().mailbox.send(ctx.role or "human", args.to, text_argument(args.text), ctx.system.now())
+    ctx.out(f"Sent as {message['id']}.")
+
+
+def cmd_ask_human(args, ctx):
+    message = ctx.team().mailbox.ask(ctx.role or "human", text_argument(args.text), ctx.system.now(), args.blocking,
+                                     args.default)
+    if args.blocking:
+        ctx.system.notify("rd-team needs your answer", message["text"][:200])
+        ctx.out(f"Asked as {message['id']}. Do not continue with anything that depends on the answer.")
+    else:
+        ctx.out(f"Asked as {message['id']}. Continue with: {args.default}")
+
+
+def cmd_questions(args, ctx):
+    questions = ctx.team().mailbox.open_questions()
+    ctx.out("\n".join(map(format_message, questions)) or "No open questions.")
+
+
+def cmd_answer(args, ctx):
+    human_only(ctx, "answer questions of the team")
+    message = ctx.team().mailbox.answer(args.question, text_argument(args.text), ctx.system.now())
+    ctx.out(f"The answer goes to Lead as {message['id']}.")
+
+
+def reader(ctx):
+    return "lead" if ctx.role == "lead" else "human"
+
+
+def cmd_inbox(args, ctx):
+    messages = ctx.team().mailbox.receive(reader(ctx), ctx.system.now())
+    ctx.out("\n".join(map(format_message, messages)) or "No new messages.")
+
+
+def cmd_wait(args, ctx):
+    """Ends when there is something to do, which wakes the chat that runs this in the background."""
+    team = ctx.team()
+    is_lead = reader(ctx) == "lead"
+    was_paused = is_lead and team.pause_flag.exists()
+    chat = process.ancestor(ctx.system.own_pid, CLI_NAMES, ctx.system.table())
+    while True:
+        if is_lead and team.stop_flag.exists():
+            ctx.out(team.signal("lead"))
+            return 0
+        if was_paused and not team.pause_flag.exists():
+            ctx.out("RESUME: the human continues the team. Go on with your next action.")
+            return 0
+        if not (is_lead and team.pause_flag.exists()):
+            messages = team.mailbox.receive(reader(ctx), ctx.system.now())
+            if messages:
+                ctx.out("\n".join(map(format_message, messages)))
+                return 0
+        if chat and ctx.system.created(chat.pid) != chat.created:
+            return EXIT_REFUSED
+        ctx.system.sleep(WAIT_POLL_SECONDS)
 
 
 def build_parser():
@@ -187,6 +251,20 @@ def build_parser():
     budget_parser = add("budget", cmd_budget, "show the AI credits used this month")
     budget_parser.add_argument("--stop-at", type=int, metavar="CREDITS", help="change the limit (human only)")
 
+    send = add("send", cmd_send, "send a message to Lead, or from a role to the human")
+    send.add_argument("to", help="lead or human")
+    send.add_argument("text", help="the message, or @file")
+    add("questions", cmd_questions, "open questions of the team to the human")
+    answer = add("answer", cmd_answer, "answer a question of the team")
+    answer.add_argument("question", metavar="NUMBER", help="for example O-3")
+    answer.add_argument("text", help="the answer, or @file")
+    add("inbox", cmd_inbox, "show new messages")
+    add("wait", cmd_wait, "end as soon as a message, a stop or a resume arrives")
+
+    ask = add("ask-human", cmd_ask_human, "for roles: ask the human a question")
+    ask.add_argument("text", help="the question with its options, or @file")
+    ask.add_argument("--blocking", action="store_true", help="work cannot continue without the answer")
+    ask.add_argument("--default", help="what you recommend; used until the human answers")
     run_role = add("run-role", cmd_run_role, "for Lead: run a headless role and print its report")
     run_role.add_argument("role")
     run_role.add_argument("--brief", required=True, help="the task, or @file")
@@ -216,7 +294,7 @@ def main(argv=None, ctx=None):
     args = build_parser().parse_args(argv)
     try:
         code = args.function(args, ctx) or 0
-        if ctx.role and args.command not in ("hook", "session", "leave"):
+        if ctx.role and args.command not in ("hook", "session", "leave", "wait"):
             signal_text = ctx.team().signal(ctx.role)
             if signal_text:
                 ctx.out(signal_text)

@@ -1,6 +1,10 @@
-"""In-memory replacement of rdteam_lib.system.System: no real processes, no real clock."""
+"""Replacements for the outside world: no real processes, tabs, clock or credits."""
 from datetime import datetime, timedelta
 
+from rdteam_lib import lifecycle
+from rdteam_lib.cli import Context, main
+from rdteam_lib.config import TEMPLATES, find_project
+from rdteam_lib.files import write_json
 from rdteam_lib.system import Process
 
 
@@ -63,3 +67,46 @@ class FakeSystem:
     def sleep(self, seconds):
         self.elapsed += seconds
         self.on_sleep()
+
+
+class Team:
+    """One project with a fake system; a new tab comes up at once, like a working terminal."""
+
+    def __init__(self, folder, system=None):
+        self.root = folder / "project"
+        self.home = folder / "home"
+        self.system = system or FakeSystem()
+        self.root.mkdir()
+        write_json(self.root / ".team" / "team.json", {"project": "demo", "vcs": "git"})
+        self.lines = []
+        self.next_pid = 1000
+        self.system.on_open_tab = self.tab_opens
+
+    @property
+    def lifecycle(self):
+        return lifecycle.Lifecycle(find_project(self.root), self.system, self.home)
+
+    def tab_opens(self, argv):
+        self.next_pid += 1
+        self.lifecycle.records.claim(argv[-1], self.system.add(self.next_pid))
+
+    def rdteam(self, *argv, env=None):
+        self.lines.clear()
+        ctx = Context(system=self.system, cwd=self.root, home=self.home, env=env or {}, out=self.lines.append)
+        return main(list(argv), ctx)
+
+    @property
+    def text(self):
+        return "\n".join(self.lines)
+
+    def live(self):
+        return {rec["role"]: rec for rec in self.lifecycle.records.live(self.system)}
+
+    def add_worker(self, role="builder"):
+        rec = self.lifecycle.records.create(role, self.system)
+        self.next_pid += 1
+        return self.lifecycle.records.claim(rec["id"], self.system.add(self.next_pid))
+
+
+def filled_handoff():
+    return (TEMPLATES / "handoff.md").read_text(encoding="utf-8").replace("<", "").replace(">", "")

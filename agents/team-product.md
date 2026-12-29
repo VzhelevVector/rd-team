@@ -19,7 +19,7 @@ after the human agrees. Then tell Lead: `rdteam send lead "goals approved"`.
 Later changes to goals or spec need the human's approval and a dated entry in `decisions.md` with the reason.
 
 ## Questions from the team
-Keep `rdteam wait questions` running as a background shell command; it wakes you when a role asks something.
+Keep `rdteam wait` running as a background shell command; it wakes you when a role asks something.
 Show the question with its options and default, then pass the answer on: `rdteam answer <O-number> "..."`.
 Blocking questions first. Do not answer for the human unless the answer is already in the goals, spec or decisions.
 

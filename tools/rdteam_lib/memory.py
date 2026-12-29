@@ -1,13 +1,16 @@
 """What a session knows when it starts, and the handoff it leaves behind."""
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 from .config import TEMPLATES, goals_state
 from .errors import Refused
 from .files import read_text, write_text
+from .mailbox import Mailbox, format_message
 
 MAX_INJECTED_CHARS = 6000
+HANDOFF_TIME = "%Y%m%d-%H%M%S-%f"  # file names sort by age
 LAUNCHER = Path(__file__).resolve().parents[1] / "rdteam.py"
 
 
@@ -29,6 +32,7 @@ def check_handoff(text):
 class Memory:
     def __init__(self, project):
         self.project = project
+        self.mailbox = Mailbox(project.team_dir)
 
     def state_path(self, role):
         return self.project.team_dir / "state" / f"{role}.md"
@@ -46,7 +50,7 @@ class Memory:
             raise Refused(f"There is no file {draft}.")
         text = read_text(draft)
         check_handoff(text)
-        path = self.handoff_dir(role) / f"{now:%Y%m%d-%H%M%S-%f}.md"
+        path = self.handoff_dir(role) / f"{now.strftime(HANDOFF_TIME)}.md"
         write_text(path, text)
         draft.unlink()
         return path
@@ -76,6 +80,12 @@ class Memory:
         handoff = self.latest_handoff(role)
         if handoff:
             parts.append(_excerpt("Your last handoff", handoff))
+        if role == "lead":
+            # A message is settled only when a later handoff covers it; Lead may have ended before it acted on it.
+            saved = datetime.strptime(handoff.stem, HANDOFF_TIME).isoformat() if handoff else None
+            messages = self.mailbox.since("lead", saved)
+            if messages:
+                parts.append("# Messages since your last handoff\n" + "\n".join(map(format_message, messages)))
         return "\n\n".join(parts)
 
 

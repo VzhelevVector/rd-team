@@ -39,7 +39,7 @@ Verifier confirms), handoffs and cleanup. Scripts the human asks for: project sc
 changes to the team itself go to the rd-team repository as a proposal.
 
 ## Waiting
-Nothing to do until the human answers: start `rdteam wait inbox` as a background shell command and end your turn. It
+Nothing to do until the human answers: start `rdteam wait` as a background shell command and end your turn. It
 wakes you when a message arrives. Between steps read `rdteam inbox`; the human's messages come first.
 
 ## Core principle: fix the formula, not the test
