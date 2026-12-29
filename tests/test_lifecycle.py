@@ -3,61 +3,17 @@ import sys
 
 import pytest
 
-from fakes import FakeSystem
+from fakes import Team, filled_handoff
 from rdteam_lib import copilot_cli, lifecycle, memory, roles, terminal
 from rdteam_lib.cli import Context, main
-from rdteam_lib.config import TEMPLATES, find_project
+from rdteam_lib.config import TEMPLATES
 from rdteam_lib.errors import Refused
-from rdteam_lib.files import write_json
 from rdteam_lib.system import System
-
-
-class Team:
-    """One project with a fake system; a new tab comes up at once, like a working terminal."""
-
-    def __init__(self, folder, system=None):
-        self.root = folder / "project"
-        self.home = folder / "home"
-        self.system = system or FakeSystem()
-        self.root.mkdir()
-        write_json(self.root / ".team" / "team.json", {"project": "demo", "vcs": "git"})
-        self.lines = []
-        self.next_pid = 1000
-        self.system.on_open_tab = self.tab_opens
-
-    @property
-    def lifecycle(self):
-        return lifecycle.Lifecycle(find_project(self.root), self.system, self.home)
-
-    def tab_opens(self, argv):
-        self.next_pid += 1
-        self.lifecycle.records.claim(argv[-1], self.system.add(self.next_pid))
-
-    def rdteam(self, *argv, env=None):
-        self.lines.clear()
-        ctx = Context(system=self.system, cwd=self.root, home=self.home, env=env or {}, out=self.lines.append)
-        return main(list(argv), ctx)
-
-    @property
-    def text(self):
-        return "\n".join(self.lines)
-
-    def live(self):
-        return {rec["role"]: rec for rec in self.lifecycle.records.live(self.system)}
-
-    def add_worker(self, role="builder"):
-        rec = self.lifecycle.records.create(role, self.system)
-        self.next_pid += 1
-        return self.lifecycle.records.claim(rec["id"], self.system.add(self.next_pid))
 
 
 @pytest.fixture
 def team(tmp_path):
     return Team(tmp_path)
-
-
-def filled_handoff():
-    return (TEMPLATES / "handoff.md").read_text(encoding="utf-8").replace("<", "").replace(">", "")
 
 
 def test_start_twice_opens_nothing(team):

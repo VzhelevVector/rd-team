@@ -18,3 +18,8 @@ Setup for Copilot CLI: `mkdir demo; cd demo; git init`, then
    Expected: the Lead tab closes by itself; `.team/handoffs/lead/` has one new file; `rdteam status` shows
    "not running"; the other session is still open.
 3. Start again and use `/rd-team stop --now`. Expected: the Lead tab closes at once, everything else stays open.
+
+## Questions (phase 6)
+1. With the team running, say in the Lead tab: "ask the human with a blocking question which color to use".
+   Expected: a system notification; Product shows the question by itself.
+2. Answer in Product. Expected: Lead receives the answer without any action in its tab.

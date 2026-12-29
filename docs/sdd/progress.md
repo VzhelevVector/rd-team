@@ -42,6 +42,13 @@
   Decisions: the wrapper in the tab closes its own CLI after `rdteam leave`, so no session has to kill itself; `leave`
   needs a handoff newer than the state; the human's chat is recorded as Product but never closed; the brief goes
   through a file, the prompt stays short; `handoff` and the session rules moved here from phase 7.
+- 2026-12-29: phase 6 implemented on branch `phase-6-mailbox-and-questions`: `mailbox.py`, commands `send`, `ask-human`,
+  `questions`, `answer`, `inbox`, `wait`. 125 tests pass on Windows; 9 deliberate breaks were each caught.
+  Open: the live question check, together with phase 7.
+  Decisions: only Lead and the human receive messages (other roles do not live long enough); an answer needs the number
+  of an open question and goes to Lead; a message counts as settled only when a later handoff covers it, until then a new
+  Lead session gets it again; team sessions cannot answer questions themselves; one `wait` command for all events.
+- CI note: one macOS job of PR #2 was cancelled by GitHub ("not acquired by Runner"), it has to be started again.
 
 ## Handoff 2026-12-29 (phase 1 code done, macOS CI pending)
 - Goal: build all 12 phases one after another without asking for approval between them. Claude Code and macOS get
