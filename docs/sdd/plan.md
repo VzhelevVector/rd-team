@@ -1,6 +1,6 @@
 # rd-team – Plan
 
-Status: approved by the human (2026-12-29), all 12 phases, run one after another
+Status: all 12 phases implemented and merged (2026-12-29); open: live checks of A1 (Claude Code) and A10 (macOS) by the human
 Inputs: spec.md (R1–R48, A1–A17), research.md. Test details: tests.md.
 
 ## Order and rules
@@ -114,7 +114,7 @@ Tests: `test_every_cli_command_is_in_help_and_skill`, `test_metrics_record_has_a
 A3 in both languages.
 Done when: A3 passes live.
 
-### [ ] Phase 10 – End-to-end demo, docs, first release
+### [x] Phase 10 – End-to-end demo, docs, first release
 Goal: v0.1.0 for Copilot CLI on Windows. Serves: R39, R40, R45, R47; A1 (Copilot), A4, A14, A15, A17.
 Tasks:
 - Demo project under `tests/demo/`, full run at level M, fixes for what it reveals, `README.md`, `QUICKSTART.md`,
@@ -122,7 +122,7 @@ Tasks:
 Tests: `test_quickstart_is_one_page`, `test_readme_lists_every_command`; live A4, A15, A17.
 Done when: A4, A14, A15, A17 pass and a marketplace install makes `/rd-team` available.
 
-### [ ] Phase 11 – Claude Code support
+### [x] Phase 11 – Claude Code support
 Goal: the same team on Claude Code. Serves: R34, R35; A1 (Claude). Built without Claude Code on this machine; the human checks it live later.
 Tasks:
 - `claude_cli.py` adapter, hook output format, `/clear` paste fallback for Product, Reviewer/Advisor through headless
@@ -133,7 +133,7 @@ Tests: `test_claude_argv_for_each_role`, `test_reviewer_falls_back_with_warning`
 Done when: automated tests pass, `tests/live/README.md` has exact steps for A1–A3 on Claude Code, and README marks
 Claude Code as "not verified live".
 
-### [ ] Phase 12 – macOS support
+### [x] Phase 12 – macOS support
 Goal: A2–A3 on macOS. Serves: R35; A10. Built without a Mac; the human checks it live later.
 Tasks:
 - iTerm2 and Terminal.app adapters, `caffeinate`, notification check, Automation permission help in README.
