@@ -1,0 +1,14 @@
+{
+  "project": "",
+  "vcs": "git",
+  "sdd_dir": "docs/sdd",
+  "build": [],
+  "test": [],
+  "on_demand_roles": ["advisor", "researcher", "security", "doc-writer", "retro"],
+  "vectorworks_roles": [],
+  "auto_merge": true,
+  "protected_paths": [],
+  "review_rounds": 3,
+  "advisor_calls": 3,
+  "keep_handoffs": 5
+}

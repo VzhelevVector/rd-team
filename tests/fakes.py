@@ -11,6 +11,18 @@ class FakeSystem:
         self.unkillable = set()
         self.elapsed = 0.0
         self.start = datetime(2026, 12, 29, 12, 0, 0)
+        self.credits = 1000
+        self.notifications = []
+        self.commands = {}  # program name -> (exit code, output)
+
+    def run(self, argv, cwd=None, timeout=60):
+        return self.commands.get(argv[0], (127, f"{argv[0]} not found"))
+
+    def notify(self, title, text):
+        self.notifications.append((title, text))
+
+    def credits_used(self):
+        return self.credits
 
     def add(self, pid, parent=1, created=100, name="copilot"):
         self.processes[pid] = Process(pid, parent, name, created)

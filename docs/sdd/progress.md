@@ -18,6 +18,13 @@
   Decisions: a process is identified by PID + creation time only (a program can change its name); macOS uses `ps`;
   survivors of a failed kill stay in the record, so the session counts as live and can be killed again.
 - From phase 2 on every phase has its own branch and pull request, stacked on the previous one; the human merges.
+- 2026-12-29: phase 3 implemented on branch `phase-3-setup-and-budget`: `config.py`, `setup.py`, `budget.py`,
+  `notify.py`, commands `init` and `budget`, `templates/team.json`, `templates/GOALS.md`. 51 tests pass on Windows;
+  11 deliberate breaks were each caught. Real run: `init` in an empty Git folder leaves `git status` clean; real
+  credits read once: 55,421 of 100,000.
+  Decisions: `.team/` ignores itself with its own `.gitignore`/`.p4ignore`, no project file changes; `GOALS.md` lives in
+  the SDD folder and counts only with the line "Status: approved ..."; the stop level starts 30 credits before the limit
+  because the CLI accepts no smaller session limit; team sessions (`RDTEAM_ROLE` set) cannot raise the budget.
 
 ## Handoff 2026-12-29 (phase 1 code done, macOS CI pending)
 - Goal: build all 12 phases one after another without asking for approval between them. Claude Code and macOS get
