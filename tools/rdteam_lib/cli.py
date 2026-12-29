@@ -48,6 +48,9 @@ class Context:
             raise Refused(f"There is no team in {self.cwd} yet. Run 'rdteam init' first.")
         return Lifecycle(project, self.system, self.home)
 
+    def task(self, args):
+        return args.task or self.env.get("RDTEAM_TASK") or None
+
 
 def text_argument(value):
     """Long texts come from a file: @path."""
@@ -143,12 +146,16 @@ def cmd_run_role(args, ctx):
     if not role["core"] and args.role not in team.project.config["on_demand_roles"]:
         raise Refused(f"{args.role} is not enabled in \"on_demand_roles\" of team.json.")
     team.check_not_paused()
+    task = ctx.task(args)
+    team.check_role_may_work(args.role, task)
     credits = team.check_can_start(args.role)
     warning = roles.family_warning(args.role, HOST, team.project.config["models"])
     if warning:
         ctx.out(warning)
-    rec = team.create_session(args.role, text_argument(args.brief), credits, cwd=args.cwd, task=args.task)
+    rec = team.create_session(args.role, text_argument(args.brief), credits, cwd=args.cwd, task=task)
     code = team.run_session(rec["id"], ctx.env)
+    if args.role == "advisor" and task and code == 0:
+        team.tasks.add_help(task, "advisor", ctx.system.now())
     report = team.report_path(rec["id"])
     ctx.out(f"{args.role} ended with exit code {code}. Report ({report}):")
     ctx.out(read_text(report).strip())
@@ -194,7 +201,7 @@ def cmd_send(args, ctx):
 
 def cmd_ask_human(args, ctx):
     message = ctx.team().mailbox.ask(ctx.role or "human", text_argument(args.text), ctx.system.now(), args.blocking,
-                                     args.default)
+                                     args.default, ctx.task(args))
     if args.blocking:
         ctx.system.notify("rd-team needs your answer", message["text"][:200])
         ctx.out(f"Asked as {message['id']}. Do not continue with anything that depends on the answer.")
@@ -209,8 +216,82 @@ def cmd_questions(args, ctx):
 
 def cmd_answer(args, ctx):
     human_only(ctx, "answer questions of the team")
-    message = ctx.team().mailbox.answer(args.question, text_argument(args.text), ctx.system.now())
+    team = ctx.team()
+    message = team.mailbox.answer(args.question, text_argument(args.text), ctx.system.now())
+    if message["task"]:
+        team.tasks.add_help(message["task"], "human", ctx.system.now())
     ctx.out(f"The answer goes to Lead as {message['id']}.")
+
+
+def cmd_task(args, ctx):
+    team = ctx.team()
+    if args.action == "start":
+        if not args.title or not args.goal:
+            raise Refused("A task needs --title and --goal.")
+        team.tasks.check_goal(args.goal)
+        head = team.repository(ctx.cwd).head()
+        team.tasks.start(args.task, args.title, args.goal, args.level, head, ctx.system.now())
+        ctx.out(f"Task {args.task} started at revision {head}, level {args.level}, goal {args.goal}.")
+    else:
+        now = ctx.system.now()
+        team.tasks.add_event(args.task, "finished", now, {"finished": now.isoformat()})
+        ctx.out(f"Task {args.task} is finished.")
+
+
+def cmd_gate(args, ctx):
+    team = ctx.team()
+    passed, lines = team.gate.run(ctx.task(args), team.repository(ctx.cwd), ctx.role or "human", args.expect_fail)
+    for line in lines:
+        ctx.out(line)
+    return 0 if passed else 1
+
+
+def cmd_accept_flag(args, ctx):
+    if ctx.role not in (None, "verifier", "lead"):
+        raise Refused("Only Verifier, Lead or the human accept a flag, never the author of the change.")
+    if not args.reason.strip():
+        raise Refused("A flag is accepted only with a reason.")
+    ctx.team().tasks.add_event(ctx.task(args), "accepted flag", ctx.system.now(), flag=args.flag,
+                               reason=args.reason.strip(), role=ctx.role or "human")
+    ctx.out(f"{args.flag} is accepted. Reviewer sees the reason.")
+
+
+def cmd_review(args, ctx):
+    team = ctx.team()
+    name = ctx.task(args)
+    task = team.delivery.review(name, ctx.role, args.verdict, read_text(args.file), team.repository(ctx.cwd).head())
+    ctx.out(f"Review of task {name} recorded: {args.verdict}.")
+    if team.tasks.review_limit_reached(task):
+        ctx.out("The limit of review rounds is reached: Lead now asks the human how to go on.")
+
+
+def cmd_merge(args, ctx):
+    merged = ctx.team().delivery.merge(args.number, ctx.task(args))
+    ctx.out(f"Merged pull request {args.number}: {merged['title']}")
+
+
+def cmd_cl_description(args, ctx):
+    text, path = ctx.team().delivery.cl_description(args.task)
+    ctx.out(text.strip())
+    ctx.out(f"\nSaved in {path}. The human submits.")
+
+
+def cmd_auto_merge(args, ctx):
+    human_only(ctx, "switch auto-merge")
+    project = ctx.team().project
+    if args.state == "on" and project.config["vcs"] != "git":
+        raise Refused("Perforce projects have no auto-merge: the human submits.")
+    project.set("auto_merge", args.state == "on")
+    ctx.out(f"Auto-merge is {args.state}.")
+
+
+def cmd_worktree(args, ctx):
+    worktrees = ctx.team().worktrees
+    if args.action == "add":
+        ctx.out(f"Worktree with branch team/{args.name}: {worktrees.add(args.name)}")
+    else:
+        worktrees.remove(args.name)
+        ctx.out(f"Worktree {args.name} and its branch are removed.")
 
 
 def reader(ctx):
@@ -293,6 +374,36 @@ def build_parser():
     ask.add_argument("text", help="the question with its options, or @file")
     ask.add_argument("--blocking", action="store_true", help="work cannot continue without the answer")
     ask.add_argument("--default", help="what you recommend; used until the human answers")
+    ask.add_argument("--task", help="task that waits for the answer")
+
+    auto_merge = add("auto-merge", cmd_auto_merge, "let Lead merge finished pull requests, or not")
+    auto_merge.add_argument("state", choices=["on", "off"])
+
+    task = add("task", cmd_task, "for Lead: begin or finish a task")
+    task.add_argument("action", choices=["start", "finish"])
+    task.add_argument("task", metavar="ID")
+    task.add_argument("--title")
+    task.add_argument("--goal", help="number from GOALS.md, for example G1")
+    task.add_argument("--level", choices=["S", "M", "L"], default="M")
+    gate = add("gate", cmd_gate, "for roles: run build and tests, look for changes that only please the tests")
+    gate.add_argument("--task")
+    gate.add_argument("--expect-fail", action="store_true", help="before the change: the new tests must fail")
+    accept = add("accept-flag", cmd_accept_flag, "for Verifier and Lead: document why a flag is right")
+    accept.add_argument("flag")
+    accept.add_argument("--task")
+    accept.add_argument("--reason", required=True)
+    review = add("review", cmd_review, "for Reviewer and Security: submit the review")
+    review.add_argument("verdict", choices=["approve", "block"])
+    review.add_argument("--task")
+    review.add_argument("--file", required=True)
+    merge = add("merge", cmd_merge, "for Lead: merge a pull request if every condition is met")
+    merge.add_argument("number", type=int)
+    merge.add_argument("--task")
+    description = add("cl-description", cmd_cl_description, "for Lead: text for the human's Perforce submit")
+    description.add_argument("task")
+    worktree = add("worktree", cmd_worktree, "for Lead: own working folder for a parallel writer")
+    worktree.add_argument("action", choices=["add", "remove"])
+    worktree.add_argument("name")
     run_role = add("run-role", cmd_run_role, "for Lead: run a headless role and print its report")
     run_role.add_argument("role")
     run_role.add_argument("--brief", required=True, help="the task, or @file")

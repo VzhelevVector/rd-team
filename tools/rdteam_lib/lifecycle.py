@@ -5,12 +5,17 @@ from pathlib import Path
 
 from . import budget, copilot_cli, process, roles
 from .config import goals_state
+from .delivery import Delivery
 from .errors import Refused
 from .files import write_text
+from .gate import Gate
 from .locks import VwLock, file_lock
 from .mailbox import format_message
 from .memory import LAUNCHER, Memory
 from .records import LIVE_STATES
+from .tasks import Tasks
+from .vcs import open_repository
+from .worktrees import Worktrees
 
 TAB_TIMEOUT_SECONDS = 60
 SETTLE_SECONDS = 3
@@ -41,9 +46,25 @@ class Lifecycle:
         self.memory = Memory(project)
         self.records = self.memory.records
         self.mailbox = self.memory.mailbox
+        self.tasks = Tasks(project)
+        self.gate = Gate(project, system, self.tasks)
+        self.delivery = Delivery(project, system, self.tasks, self.mailbox)
+        self.worktrees = Worktrees(project, system)
         self.vectorworks = VwLock(home)
         self.stop_flag = project.team_dir / "STOP"
         self.pause_flag = project.team_dir / "PAUSE"
+
+    def repository(self, folder):
+        """Version control of the folder a role works in: the project itself or a worktree."""
+        return open_repository(self.project, self.system, folder)
+
+    def check_role_may_work(self, role, task):
+        """The core roles work only on a started task that is not stuck."""
+        if role == "advisor":
+            if task and self.tasks.advisor_calls_left(self.tasks.load(task)) <= 0:
+                raise Refused(self.tasks.next_help(self.tasks.load(task)))
+        elif task or roles.load_roles()[role]["core"]:
+            self.tasks.check_may_continue(task)
 
     def brief_path(self, run_id):
         return self.project.team_dir / "run" / f"{run_id}.brief.md"
@@ -88,7 +109,8 @@ class Lifecycle:
                 max_credits=rec["max_credits"], env=env)
             if rec["program"]:
                 argv[0] = rec["program"]
-            child_env = {**env, "RDTEAM_ROLE": role, "RDTEAM_RUN": run_id, "RDTEAM_PROJECT": str(self.project.root)}
+            child_env = {**env, "RDTEAM_ROLE": role, "RDTEAM_RUN": run_id, "RDTEAM_PROJECT": str(self.project.root),
+                         "RDTEAM_TASK": rec["task"] or ""}
             child = self.system.start(argv, rec["cwd"], child_env, None if interactive else report)
             cli = {"pid": child.pid, "created": self.system.created(child.pid)}
             self._set_processes(rec, [me, cli])
@@ -304,6 +326,8 @@ class Lifecycle:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 path.replace(target)
                 archived += 1
+        if not any(roles.is_headless(rec["role"]) for rec in self.records.live(self.system)):
+            self.worktrees.remove_merged()
         return removed, archived
 
     def pause(self):

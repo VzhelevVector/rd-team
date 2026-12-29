@@ -70,6 +70,12 @@ class System:
         """Context manager: "system" prevents sleep, "display" also keeps the screen on, None changes nothing."""
         return backend.keep_awake(mode == "display") if mode else nullcontext()
 
+    def run_shell(self, command, cwd, log):
+        """Exit code of a command line of the project; its output goes to the log file."""
+        with open(log, "wb") as stream:
+            return subprocess.run(command, shell=True, cwd=cwd, stdin=subprocess.DEVNULL, stdout=stream,
+                                  stderr=subprocess.STDOUT).returncode
+
     def credits_used(self):
         """AI credits of this billing cycle, or None when GitHub does not tell."""
         code, output = self.run(["gh", "api", "/copilot_internal/user"])

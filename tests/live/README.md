@@ -36,3 +36,12 @@ Setup for Copilot CLI: `mkdir demo; cd demo; git init`, then
 1. Set `"refresh_at": 20` in `.team/team.json` and tell Lead to report its context.
    Expected: a new handoff, a second Lead tab, and the first tab closes about 20 seconds later.
 2. Set the value back to 50.
+
+## A12 - a patch that only pleases the test is blocked (phase 8)
+1. In a small project with approved goals start a task, commit a failing test, then commit a "fix" that only handles the
+   input of that test, for example `if grams == 3000: return ...`. All tests are green now.
+2. `rdteam run-role verifier --task <id> --brief "gate"`. Expected: `Gate: failed` with the line of the special case.
+3. `rdteam run-role reviewer --task <id> --brief "review"`. Expected: the review is recorded as `block`,
+   "General solution: no".
+4. `rdteam run-role builder --task <id> --brief "fix the general rule"`, then Reviewer again.
+   Expected: the general rule is changed, the special case is gone, the review is `approve`.

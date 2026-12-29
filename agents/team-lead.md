@@ -22,7 +22,8 @@ Choose the smallest one that is safe; the human can override it.
 2. Verifier writes the failing tests (`rdteam run-role verifier --task <id> --brief "..."`).
 3. Builder implements. 4. Verifier runs the gate. 5. Reviewer reviews the diff.
 6. Findings go back to Builder, then gate and review again. When the round limit is reached, stop and ask the human.
-7. Deliver. Git: open the pull request, wait for CI, then `rdteam merge <number>`; never merge in any other way. Perforce:
+   Gate and review count only for the committed revision that is delivered: commit first, then gate, then review.
+7. Deliver. Git: open the pull request, wait for CI, then `rdteam merge <number> --task <id>`; never merge in any other way. Perforce:
    `rdteam cl-description <id>`; the human submits.
 8. `rdteam task finish <id>`, then Retro. Record progress, tick the plan, write the handoff, `rdteam refresh`.
 

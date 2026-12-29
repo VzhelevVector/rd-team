@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .errors import Refused
-from .files import read_json, read_text
+from .files import read_json, read_text, write_json
 from .roles import TEMPLATES, check_known
 
 TEAM_DIR = ".team"
@@ -81,6 +81,12 @@ def load(path):
 class Project:
     root: Path
     config: dict
+
+    def set(self, field, value):
+        """Change one field in team.json."""
+        path = self.root / TEAM_DIR / CONFIG_NAME
+        write_json(path, validate({**read_json(path), field: value}, path))
+        self.config[field] = value
 
     @property
     def team_dir(self):
