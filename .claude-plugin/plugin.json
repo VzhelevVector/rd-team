@@ -1,6 +1,6 @@
 {
   "name": "rd-team",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A small AI R&D team for any project: one human, five core agents, one command.",
   "author": {
     "name": "VzhelevVector"

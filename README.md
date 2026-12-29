@@ -9,7 +9,7 @@ New here? [QUICKSTART.md](QUICKSTART.md) is one page.
 | | Copilot CLI | Claude Code |
 |---|---|---|
 | Windows | works, tested live | built with automated tests, **not verified live** |
-| macOS | planned | planned |
+| macOS | built with automated tests, **not verified live** | built with automated tests, **not verified live** |
 
 ## The core principle: fix the formula, not the test
 
@@ -20,9 +20,10 @@ blocked: by the quality gate, by Verifier and by Reviewer.
 ## Requirements
 
 - GitHub Copilot CLI or Claude Code
-- Python 3.10 or newer as `python` on the PATH. No packages are needed.
+- Python 3.10 or newer on the PATH, as `python` on Windows and `python3` on macOS. No packages are needed.
 - For Git projects: `git`, and the GitHub CLI `gh`, signed in, for pull requests and for the credit budget
-- Windows Terminal (without it the team opens ordinary console windows)
+- Windows: Windows Terminal (without it the team opens ordinary console windows)
+- macOS: iTerm2 (a new tab) or Terminal (a new window)
 
 ## Install
 
@@ -52,6 +53,16 @@ What is different there:
   `claude --permission-mode bypassPermissions` yourself before the first `start`.
 - The sessions cannot measure their context, so Lead changes to a fresh session after every task.
 - On Windows, Git for Windows has to be installed: Claude Code runs the start hook of the plugin in Git Bash.
+
+### macOS
+
+> Not verified live yet. The steps for a check are in `tests/live/README.md`.
+
+- The first `start` makes macOS ask whether your terminal application may control iTerm or Terminal. Allow it. If you
+  declined: System Settings > Privacy & Security > Automation, switch it on, and start again.
+- If you start from iTerm2, Lead opens in a new tab there; from any other terminal it opens in a new Terminal window.
+- Notifications come from "Script Editor" (`osascript`). Allow them in System Settings > Notifications if you miss them.
+- While a role works, `caffeinate` keeps the Mac awake.
 
 ### What the team is allowed to do
 
@@ -197,19 +208,22 @@ with all roles costs roughly 100 to 300.
 | Problem | What to do |
 |---|---|
 | "The AI credits used this month could not be read" | `gh auth status`; to start anyway: `rdteam start --budget-unknown-ok` |
+| "The terminal did not open a tab" (macOS) | allow the control of the terminal, see macOS above |
 | "The tab for Lead did not come up" | start again; check that `python` and `copilot` work in a new terminal |
 | "ended unexpectedly" in the status | `/rd-team start` continues from the files |
 | Still "stopping" after some minutes | `/rd-team stop --now`; the step in progress is lost, the last state is not |
 | A role uses a model you do not have | set another one in `models` |
 | `/rd-team` is unknown | `copilot plugin list`; start a new Copilot session after installing |
 
-In a terminal the command is `python <plugin folder>/tools/rdteam.py <command>`.
+In a terminal the command is `python <plugin folder>/tools/rdteam.py <command>` (`python3` on macOS).
 
 ## Development
 
     python -m venv .venv
     .venv\Scripts\python -m pip install -r requirements-dev.txt
     .venv\Scripts\python -m pytest
+
+On macOS: `python3 -m venv .venv`, then `.venv/bin/python` instead of `.venv\Scripts\python`.
 
 Try a working copy without installing it: `copilot --plugin-dir <this folder>`. Spec, plan and progress are in
 `docs/sdd`, the live checks in `tests/live`, a demo project in `tests/demo`.

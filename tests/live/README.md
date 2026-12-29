@@ -102,3 +102,23 @@ Another maker for Reviewer
 1. In a terminal in the project: `python <plugin folder>/tools/rdteam.py advise "test"` with `CLAUDECODE=1` in the
    environment. Expected with the Copilot CLI installed: a Copilot session answers; without it: a warning about the same
    maker, then an answer from Claude.
+
+## macOS (phase 12) - A10 is still to be checked by the human
+Do A2 and A3 as described above, once from iTerm2 and once from Terminal. Record the macOS version, the terminal and the
+result of each step.
+
+1. `python3 --version` shows 3.10 or newer. `python3 <repository>/tools/rdteam.py help` prints the commands.
+2. In an empty Git folder: start the CLI, `/rd-team init`, `/rd-team start`.
+   Expected: macOS asks once whether the terminal may control iTerm or Terminal. After "Allow" Lead opens: from iTerm2 in
+   a new tab, from Terminal in a new window. If the first start fails because the question took too long, start again.
+3. In the Lead tab ask "What is your role and which session is this?". Expected: Lead and its session number.
+4. In a second terminal: `python3 <repository>/tools/rdteam.py status` in the project. Expected: Lead and Product run.
+5. `/rd-team start` again. Expected: nothing new opens.
+6. In Lead: "ask the human with a blocking question which color to use". Expected: a macOS notification.
+7. `python3 <repository>/tools/rdteam.py advise "test"` and meanwhile `pgrep -l caffeinate`. Expected: one line while the
+   role works, none afterwards.
+8. End Lead hard: `kill -9` its launcher and the outer CLI process (the first two numbers in `processes` of the newest
+   `.team/run/*-lead.json`). `/rd-team start` again. Expected: exactly one Lead.
+9. "stop the team". Expected: the Lead tab or window ends ("Process completed" in Terminal is fine), one new handoff, no
+   process with `rdteam.py` left (`pgrep -fl rdteam.py`), other CLI sessions stay open.
+10. Repeat 2 to 5 with a project folder that has a space and an apostrophe in its name.
