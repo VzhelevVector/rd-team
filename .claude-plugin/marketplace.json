@@ -1,0 +1,13 @@
+{
+  "name": "rd-team",
+  "owner": {
+    "name": "VzhelevVector"
+  },
+  "plugins": [
+    {
+      "name": "rd-team",
+      "source": "./",
+      "description": "A small AI R&D team for any project: one human, five core agents, one command."
+    }
+  ]
+}

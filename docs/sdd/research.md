@@ -138,3 +138,13 @@ Claude Code docs, macOS/Windows/GitHub docs. "F:" = `C:\Users\Vladislav Zhelev\F
 - Q1 Claude Code without Copilot: Reviewer/Advisor run on another Claude model with a visible warning.
 - Q2 On Claude Code the entry command may be `/rd-team:rd-team` (alias `/rd-team` when free).
 - Q3 Python 3.10+ is required on both OS and checked by `init`.
+
+## 14. Spike results (2026-12-29, Copilot CLI 1.0.129, Windows)
+- (a) YES. The Claude-format `hooks/hooks.json` runs in Copilot. With `RDTEAM_ROLE` set the model quoted the injected
+  text, without it the answer was NONE. The hook needs a `powershell` override: `${CLAUDE_PLUGIN_ROOT}` is not an
+  environment variable in PowerShell.
+- (b) YES. `/rd-team` runs `skills/rd-team/SKILL.md`. `new_context` is callable (reset result: see progress.md).
+- (c) YES, from the agent: `get_context_remaining` returns `fraction_remaining`. The status line is a global setting
+  only, so it is not used. The tool needs the user setting `contextManagementTools` (default false) -> `init` checks
+  it; without it roles refresh at every finished task and the start flow uses the `/clear` paste line.
+- Plugin agents are named `rd-team:team-<role>` (`--agent rd-team:team-lead`), not `team-<role>`.
