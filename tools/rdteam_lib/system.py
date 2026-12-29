@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import time
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -64,6 +65,10 @@ class System:
 
     def open_tab(self, title, cwd, argv):
         terminal.open_tab(title, cwd, argv)
+
+    def keep_awake(self, mode):
+        """Context manager: "system" prevents sleep, "display" also keeps the screen on, None changes nothing."""
+        return backend.keep_awake(mode == "display") if mode else nullcontext()
 
     def credits_used(self):
         """AI credits of this billing cycle, or None when GitHub does not tell."""

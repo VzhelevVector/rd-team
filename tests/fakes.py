@@ -102,8 +102,8 @@ class Team:
     def live(self):
         return {rec["role"]: rec for rec in self.lifecycle.records.live(self.system)}
 
-    def add_worker(self, role="builder"):
-        rec = self.lifecycle.records.create(role, self.system)
+    def add_worker(self, role="builder", task=None):
+        rec = self.lifecycle.records.create(role, self.system, task=task)
         self.next_pid += 1
         return self.lifecycle.records.claim(rec["id"], self.system.add(self.next_pid))
 

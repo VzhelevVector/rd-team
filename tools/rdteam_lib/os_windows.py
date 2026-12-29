@@ -1,11 +1,15 @@
 """Process access on Windows through kernel32."""
 import ctypes
+from contextlib import contextmanager
 from ctypes import wintypes
 
 QUERY_LIMITED_INFORMATION = 0x1000
 TERMINATE = 0x0001
 STILL_ACTIVE = 259
 SNAPSHOT_PROCESSES = 0x00000002
+ES_CONTINUOUS = 0x80000000
+ES_SYSTEM_REQUIRED = 0x00000001
+ES_DISPLAY_REQUIRED = 0x00000002
 INVALID_HANDLE = ctypes.c_void_p(-1).value
 
 
@@ -28,6 +32,7 @@ def _load_kernel32():
     k.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(ProcessEntry32W)]
     k.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(ProcessEntry32W)]
     k.CloseHandle.argtypes = [wintypes.HANDLE]
+    k.SetThreadExecutionState.argtypes = [wintypes.DWORD]
     return k
 
 
@@ -82,3 +87,12 @@ def terminate(pid, expected_created, force=False):
         return _created(handle) == expected_created and bool(kernel32.TerminateProcess(handle, 0))
     finally:
         kernel32.CloseHandle(handle)
+
+
+@contextmanager
+def keep_awake(display):
+    kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | (ES_DISPLAY_REQUIRED if display else 0))
+    try:
+        yield
+    finally:
+        kernel32.SetThreadExecutionState(ES_CONTINUOUS)

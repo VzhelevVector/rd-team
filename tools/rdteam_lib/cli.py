@@ -20,6 +20,7 @@ from .system import System
 EXIT_REFUSED = 2
 STOP_TIMEOUT_SECONDS = 300
 WAIT_POLL_SECONDS = 2
+CLEANUP_DAYS = 7
 
 
 @dataclass
@@ -137,7 +138,7 @@ def cmd_run_role(args, ctx):
     team = ctx.team()
     roles.check_known([args.role], "run-role")
     role = roles.load_roles()[args.role]
-    if role["launch"] != "headless":
+    if not roles.is_headless(args.role):
         raise Refused(f"{args.role} is not a headless role.")
     if not role["core"] and args.role not in team.project.config["on_demand_roles"]:
         raise Refused(f"{args.role} is not enabled in \"on_demand_roles\" of team.json.")
@@ -159,6 +160,26 @@ def cmd_handoff(args, ctx):
     path = team.memory.save_handoff(ctx.role, args.file, ctx.system.now())
     team.records.update(run_id, handoff=str(path))
     ctx.out(f"Handoff saved: {path}")
+
+
+def cmd_context(args, ctx):
+    team = ctx.team()
+    if not team.report_context(ctx.run_id, args.used):
+        ctx.out("OK, continue.")
+    elif roles.is_headless(ctx.role):
+        ctx.out("REFRESH: finish the current small step, write the handoff, then end with a report of what is left.")
+    else:
+        ctx.out("REFRESH: finish the current small step, write the handoff, then run 'rdteam refresh'.")
+
+
+def cmd_refresh(args, ctx):
+    new = ctx.team().refresh(ctx.run_id)
+    ctx.out(f"The new Lead runs (session {new['id']}). This session closes in a few seconds. Do nothing more.")
+
+
+def cmd_cleanup(args, ctx):
+    removed, archived = ctx.team().cleanup(args.days)
+    ctx.out(f"Removed the files of {removed} old sessions, archived {archived} handoffs.")
 
 
 def cmd_leave(args, ctx):
@@ -206,6 +227,7 @@ def cmd_wait(args, ctx):
     team = ctx.team()
     is_lead = reader(ctx) == "lead"
     was_paused = is_lead and team.pause_flag.exists()
+    had_lead = "lead" in team.live()
     chat = process.ancestor(ctx.system.own_pid, CLI_NAMES, ctx.system.table())
     while True:
         if is_lead and team.stop_flag.exists():
@@ -219,6 +241,9 @@ def cmd_wait(args, ctx):
             if messages:
                 ctx.out("\n".join(map(format_message, messages)))
                 return 0
+        if not is_lead and had_lead and not team.stop_flag.exists() and "lead" not in team.live():
+            ctx.out("Lead ended unexpectedly. 'rdteam start' opens a new one, which continues from the files.")
+            return 0
         if chat and ctx.system.created(chat.pid) != chat.created:
             return EXIT_REFUSED
         ctx.system.sleep(WAIT_POLL_SECONDS)
@@ -261,6 +286,9 @@ def build_parser():
     add("inbox", cmd_inbox, "show new messages")
     add("wait", cmd_wait, "end as soon as a message, a stop or a resume arrives")
 
+    cleanup = add("cleanup", cmd_cleanup, "remove files of old sessions, archive old handoffs")
+    cleanup.add_argument("--days", type=int, default=CLEANUP_DAYS, help="age of the sessions to remove")
+
     ask = add("ask-human", cmd_ask_human, "for roles: ask the human a question")
     ask.add_argument("text", help="the question with its options, or @file")
     ask.add_argument("--blocking", action="store_true", help="work cannot continue without the answer")
@@ -272,6 +300,9 @@ def build_parser():
     run_role.add_argument("--cwd", help="folder to work in, for example a worktree")
     handoff = add("handoff", cmd_handoff, "for roles: check and store a handoff")
     handoff.add_argument("file")
+    context = add("context", cmd_context, "for roles: report how much of the context is used")
+    context.add_argument("used", type=int, metavar="PERCENT")
+    add("refresh", cmd_refresh, "for Lead: continue in a fresh session")
     add("leave", cmd_leave, "for Lead: close this session after the handoff")
     session = add("session", cmd_session, "internal: runs inside a new tab")
     session.add_argument("run_id")
@@ -294,7 +325,7 @@ def main(argv=None, ctx=None):
     args = build_parser().parse_args(argv)
     try:
         code = args.function(args, ctx) or 0
-        if ctx.role and args.command not in ("hook", "session", "leave", "wait"):
+        if ctx.role and args.command not in ("hook", "session", "leave", "refresh", "wait"):
             signal_text = ctx.team().signal(ctx.role)
             if signal_text:
                 ctx.out(signal_text)

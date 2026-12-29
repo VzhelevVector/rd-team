@@ -110,17 +110,18 @@ def test_wait_ends_when_its_chat_is_closed(team):
 
 def test_message_is_repeated_until_a_handoff_covers_it(team, tmp_path):
     team.rdteam("start")
-    env = {"RDTEAM_ROLE": "lead", "RDTEAM_RUN": team.live()["lead"]["id"]}
+    lead = team.live()["lead"]
+    env = {"RDTEAM_ROLE": "lead", "RDTEAM_RUN": lead["id"]}
     team.rdteam("send", "lead", "use the new API")
     team.rdteam("inbox", env=env)
     memory = team.lifecycle.memory
-    assert "use the new API" in memory.start_context("lead", None), "Lead may have crashed before it acted on it"
+    assert "use the new API" in memory.start_context(lead), "Lead may have crashed before it acted on it"
 
     team.system.sleep(60)
     draft = tmp_path / "draft.md"
     draft.write_text(filled_handoff(), encoding="utf-8")
     team.rdteam("handoff", str(draft), env=env)
-    assert "use the new API" not in memory.start_context("lead", None)
+    assert "use the new API" not in memory.start_context(lead)
 
 
 def test_only_known_receivers(team):

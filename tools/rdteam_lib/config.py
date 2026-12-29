@@ -23,6 +23,10 @@ def _flag(value):
     return isinstance(value, bool)
 
 
+def _percent(value):
+    return _count(value) and value <= 100
+
+
 def _text_map(value):
     return isinstance(value, dict) and all(_text(item) for item in value.values())
 
@@ -45,6 +49,7 @@ FIELDS = {
     "review_rounds": (_count, "a number from 1"),
     "advisor_calls": (_count, "a number from 1"),
     "keep_handoffs": (_count, "a number from 1"),
+    "refresh_at": (_percent, "a percentage from 1 to 100"),
 }
 
 ROLE_FIELDS = ("on_demand_roles", "vectorworks_roles", "models")
