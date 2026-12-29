@@ -98,6 +98,11 @@
   otherwise on another Claude model with a warning; no budget check and "unknown" credits; the marks of a running Claude Code
   session are removed for new sessions, because it refuses to start inside itself; the start information is fitted into
   9,500 characters for both tools, because Claude Code cuts it at 10,000.
+- 2026-12-29: phase 12 implemented on branch `phase-12-macos` (version 0.3.0): iTerm2 and Terminal in `terminal.py`. 285 tests
+  pass on Windows, two more run only on macOS in CI (AppleScript compiler, `caffeinate`); 5 deliberate breaks were each
+  caught. **Not verified live**: exact steps for A10 are in `tests/live/README.md`.
+  Decisions: the command line reaches the AppleScript as an argument, never as a part of it; `exec` ends the tab together
+  with the session; Terminal opens a window, because a tab would need the Accessibility permission.
 
 ## Handoff 2026-12-29 (phase 1 code done, macOS CI pending)
 - Goal: build all 12 phases one after another without asking for approval between them. Claude Code and macOS get
