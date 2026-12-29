@@ -45,3 +45,9 @@ Setup for Copilot CLI: `mkdir demo; cd demo; git init`, then
    "General solution: no".
 4. `rdteam run-role builder --task <id> --brief "fix the general rule"`, then Reviewer again.
    Expected: the general rule is changed, the special case is gone, the review is `approve`.
+
+## A3 - menu, help, free text (phase 9)
+1. `/rd-team`. Expected: the team state and the common commands.
+2. `/rd-team help`. Expected: the commands in groups and the roles.
+3. `/rd-team как да спра екипа?` and `/rd-team how do I stop the team?`. Expected: an explanation in the same language,
+   the command `/rd-team stop`, an offer to run it. The team keeps running.

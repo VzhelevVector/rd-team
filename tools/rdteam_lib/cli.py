@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import budget, hook, process, roles, setup
+from . import budget, hook, metrics, process, roles, setup
 from .config import find_project
 from .errors import Refused
 from .files import read_text
@@ -21,6 +21,16 @@ EXIT_REFUSED = 2
 STOP_TIMEOUT_SECONDS = 300
 WAIT_POLL_SECONDS = 2
 CLEANUP_DAYS = 7
+ROLE_COMMANDS = "Used by the roles themselves"
+COMMANDS = {
+    "Every day": ["start", "status", "stop", "pause", "resume"],
+    "Talk to the team": ["send", "inbox", "questions", "answer", "advise", "ask"],
+    "Settings and care": ["init", "auto-merge", "budget", "metrics", "add-rule", "cleanup", "help"],
+    ROLE_COMMANDS: ["run-role", "task", "gate", "accept-flag", "review", "merge", "cl-description", "worktree",
+                    "ask-human", "wait", "handoff", "context", "refresh", "leave"],
+    None: ["session", "hook"],
+}
+GROUPS = {name: group for group, names in COMMANDS.items() for name in names}
 
 
 @dataclass
@@ -60,6 +70,52 @@ def text_argument(value):
 def human_only(ctx, action):
     if ctx.role:
         raise Refused(f"Only the human may {action}.")
+
+
+def cmd_menu(args, ctx):
+    project = find_project(ctx.env.get("RDTEAM_PROJECT") or ctx.cwd)
+    lines = ctx.team().status_lines() if project else ["There is no team in this folder yet: init prepares it."]
+    for line in lines:
+        ctx.out(line)
+    ctx.out("Common commands: start | stop | pause | resume | status | ask | advise | init | cleanup | help")
+
+
+def cmd_help(args, ctx):
+    texts = {action.dest: action.help for action in args.commands._choices_actions}
+    for group, names in COMMANDS.items():
+        if group:
+            ctx.out(f"{group}:")
+            for name in names:
+                ctx.out(f"  {name:<15} {texts[name]}")
+    ctx.out("Roles:")
+    for name, role in roles.load_roles().items():
+        ctx.out(f"  {name:<15} {role['job']}{'' if role['core'] else ' (only when needed)'}")
+    ctx.out("Details of a command: rdteam <command> --help")
+
+
+def cmd_advise(args, ctx):
+    args.role, args.brief, args.cwd = "advisor", args.text, None
+    return cmd_run_role(args, ctx)
+
+
+def cmd_ask(args, ctx):
+    ctx.team().open_question_tab(ctx.env)
+    ctx.out("A separate chat for questions is open. It does not belong to the team; close it when you like.")
+
+
+def cmd_metrics(args, ctx):
+    team = ctx.team()
+    names = [args.task] if args.task else team.tasks.names()
+    ctx.out("\n".join(metrics.format_metrics(team.metrics(name)) for name in names) or "No tasks yet.")
+
+
+def cmd_add_rule(args, ctx):
+    human_only(ctx, "change the rules of the team")
+    if args.role != "all":
+        roles.check_known([args.role], "add-rule")
+    team = ctx.team()
+    team.memory.add_rule(args.role, text_argument(args.text))
+    ctx.out(f"Added to {team.memory.rules_path(args.role)}. New sessions follow it.")
 
 
 def cmd_hook(args, ctx):
@@ -230,12 +286,16 @@ def cmd_task(args, ctx):
             raise Refused("A task needs --title and --goal.")
         team.tasks.check_goal(args.goal)
         head = team.repository(ctx.cwd).head()
-        team.tasks.start(args.task, args.title, args.goal, args.level, head, ctx.system.now())
+        team.start_task(args.task, args.title, args.goal, args.level, head)
         ctx.out(f"Task {args.task} started at revision {head}, level {args.level}, goal {args.goal}.")
+    elif args.action == "finish":
+        team.finish_task(args.task)
+        ctx.out(metrics.format_metrics(team.metrics(args.task)))
+        ctx.out(f"Task {args.task} is finished. Now look back: rdteam run-role retro --task {args.task} --brief "
+                "\"What should we change?\"")
     else:
-        now = ctx.system.now()
-        team.tasks.add_event(args.task, "finished", now, {"finished": now.isoformat()})
-        ctx.out(f"Task {args.task} is finished.")
+        team.tasks.add_event(args.task, "bug after merge", ctx.system.now())
+        ctx.out(f"Counted for the metrics of task {args.task}. Fix it in a task of its own.")
 
 
 def cmd_gate(args, ctx):
@@ -332,7 +392,8 @@ def cmd_wait(args, ctx):
 
 def build_parser():
     parser = argparse.ArgumentParser(prog="rdteam")
-    commands = parser.add_subparsers(dest="command", required=True)
+    commands = parser.add_subparsers(dest="command")
+    parser.set_defaults(function=cmd_menu, commands=commands)
 
     def add(name, function, help_text):
         command = commands.add_parser(name, help=help_text)
@@ -370,51 +431,62 @@ def build_parser():
     cleanup = add("cleanup", cmd_cleanup, "remove files of old sessions, archive old handoffs")
     cleanup.add_argument("--days", type=int, default=CLEANUP_DAYS, help="age of the sessions to remove")
 
-    ask = add("ask-human", cmd_ask_human, "for roles: ask the human a question")
+    ask = add("ask-human", cmd_ask_human, "ask the human a question")
     ask.add_argument("text", help="the question with its options, or @file")
     ask.add_argument("--blocking", action="store_true", help="work cannot continue without the answer")
     ask.add_argument("--default", help="what you recommend; used until the human answers")
     ask.add_argument("--task", help="task that waits for the answer")
 
+    advise = add("advise", cmd_advise, "ask Advisor for other approaches to a problem")
+    advise.add_argument("text", help="goal, what was tried, what fails; or @file")
+    advise.add_argument("--task", help="counts for the limit of this task")
+    add("ask", cmd_ask, "open a separate chat for side questions")
+    metrics_parser = add("metrics", cmd_metrics, "what the tasks cost and how smoothly they went")
+    metrics_parser.add_argument("task", nargs="?")
+    add_rule = add("add-rule", cmd_add_rule, "add an improvement you agreed to, for one role or all")
+    add_rule.add_argument("role", help="a role, or all")
+    add_rule.add_argument("text", help="the rule, or @file")
+    add("help", cmd_help, "all commands and roles")
+
     auto_merge = add("auto-merge", cmd_auto_merge, "let Lead merge finished pull requests, or not")
     auto_merge.add_argument("state", choices=["on", "off"])
 
-    task = add("task", cmd_task, "for Lead: begin or finish a task")
-    task.add_argument("action", choices=["start", "finish"])
+    task = add("task", cmd_task, "begin or finish a task, or count a bug found after its merge")
+    task.add_argument("action", choices=["start", "finish", "bug"])
     task.add_argument("task", metavar="ID")
     task.add_argument("--title")
     task.add_argument("--goal", help="number from GOALS.md, for example G1")
     task.add_argument("--level", choices=["S", "M", "L"], default="M")
-    gate = add("gate", cmd_gate, "for roles: run build and tests, look for changes that only please the tests")
+    gate = add("gate", cmd_gate, "run build and tests, look for changes that only please the tests")
     gate.add_argument("--task")
     gate.add_argument("--expect-fail", action="store_true", help="before the change: the new tests must fail")
-    accept = add("accept-flag", cmd_accept_flag, "for Verifier and Lead: document why a flag is right")
+    accept = add("accept-flag", cmd_accept_flag, "document why a flag is right")
     accept.add_argument("flag")
     accept.add_argument("--task")
     accept.add_argument("--reason", required=True)
-    review = add("review", cmd_review, "for Reviewer and Security: submit the review")
+    review = add("review", cmd_review, "submit the review")
     review.add_argument("verdict", choices=["approve", "block"])
     review.add_argument("--task")
     review.add_argument("--file", required=True)
-    merge = add("merge", cmd_merge, "for Lead: merge a pull request if every condition is met")
+    merge = add("merge", cmd_merge, "merge a pull request if every condition is met")
     merge.add_argument("number", type=int)
     merge.add_argument("--task")
-    description = add("cl-description", cmd_cl_description, "for Lead: text for the human's Perforce submit")
+    description = add("cl-description", cmd_cl_description, "text for the human's Perforce submit")
     description.add_argument("task")
-    worktree = add("worktree", cmd_worktree, "for Lead: own working folder for a parallel writer")
+    worktree = add("worktree", cmd_worktree, "own working folder for a parallel writer")
     worktree.add_argument("action", choices=["add", "remove"])
     worktree.add_argument("name")
-    run_role = add("run-role", cmd_run_role, "for Lead: run a headless role and print its report")
+    run_role = add("run-role", cmd_run_role, "run a headless role and print its report")
     run_role.add_argument("role")
     run_role.add_argument("--brief", required=True, help="the task, or @file")
     run_role.add_argument("--task", help="task id")
     run_role.add_argument("--cwd", help="folder to work in, for example a worktree")
-    handoff = add("handoff", cmd_handoff, "for roles: check and store a handoff")
+    handoff = add("handoff", cmd_handoff, "check and store a handoff")
     handoff.add_argument("file")
-    context = add("context", cmd_context, "for roles: report how much of the context is used")
+    context = add("context", cmd_context, "report how much of the context is used")
     context.add_argument("used", type=int, metavar="PERCENT")
-    add("refresh", cmd_refresh, "for Lead: continue in a fresh session")
-    add("leave", cmd_leave, "for Lead: close this session after the handoff")
+    add("refresh", cmd_refresh, "continue in a fresh session")
+    add("leave", cmd_leave, "close this session after the handoff")
     session = add("session", cmd_session, "internal: runs inside a new tab")
     session.add_argument("run_id")
     hook_parser = add("hook", cmd_hook, "internal: called by the CLI")

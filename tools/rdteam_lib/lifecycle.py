@@ -9,6 +9,7 @@ from .delivery import Delivery
 from .errors import Refused
 from .files import write_text
 from .gate import Gate
+from .metrics import measure, session_credits
 from .locks import VwLock, file_lock
 from .mailbox import format_message
 from .memory import LAUNCHER, Memory
@@ -60,11 +61,31 @@ class Lifecycle:
 
     def check_role_may_work(self, role, task):
         """The core roles work only on a started task that is not stuck."""
+        if role == "retro":
+            return
         if role == "advisor":
             if task and self.tasks.advisor_calls_left(self.tasks.load(task)) <= 0:
                 raise Refused(self.tasks.next_help(self.tasks.load(task)))
         elif task or roles.load_roles()[role]["core"]:
             self.tasks.check_may_continue(task)
+
+    def start_task(self, name, title, goal, level, head):
+        self.tasks.start(name, title, goal, level, head, self.system.now(), self.system.credits_used())
+
+    def finish_task(self, name):
+        """The numbers are stored now, because cleanup removes the files they come from."""
+        now = self.system.now()
+        self.tasks.check_may_continue(name)
+        self.tasks.add_event(name, "finished", now, {"finished": now.isoformat()},
+                             credits_roles=self._credits_of_roles(name), credits_now=self.system.credits_used())
+
+    def _credits_of_roles(self, name):
+        return sum(session_credits(self.usage_path(rec["id"])) for rec in self.records.all() if rec.get("task") == name)
+
+    def metrics(self, name):
+        task = self.tasks.load(name)
+        credits_now = None if task["finished"] else self.system.credits_used()
+        return measure(task, self._credits_of_roles(name), credits_now, self.system.now())
 
     def brief_path(self, run_id):
         return self.project.team_dir / "run" / f"{run_id}.brief.md"
@@ -329,6 +350,15 @@ class Lifecycle:
         if not any(roles.is_headless(rec["role"]) for rec in self.records.live(self.system)):
             self.worktrees.remove_merged()
         return removed, archived
+
+    def open_question_tab(self, env):
+        """A plain chat for side questions. It belongs to the human: no record, never closed by us."""
+        name = self.project.config["project"]
+        argv = copilot_cli.build_ask_argv(
+            f"{name} questions", "The human has side questions about this project. Read only, change no files. The state "
+            f"of the AI team that works here: run python {LAUNCHER} status. Greet the human in one line.", env)
+        self.system.open_tab(f"{name} - Ask", self.project.root,
+                             [self.system.which(copilot_cli.PROGRAM) or argv[0], *argv[1:]])
 
     def pause(self):
         self._set(self.pause_flag)

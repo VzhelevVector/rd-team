@@ -19,6 +19,9 @@ class Tasks:
     def path(self, name):
         return self.dir / f"{name}.json"
 
+    def names(self):
+        return [task["id"] for task in sorted(map(read_json, self.dir.glob("*.json")), key=lambda t: t["started"])]
+
     def load(self, name):
         if not name:
             raise Refused("Name the task with --task <id>. A new one begins with 'rdteam task start <id>'.")
@@ -34,7 +37,7 @@ class Tasks:
         if not re.search(rf"\b{re.escape(goal)}\b", read_text(goals)):
             raise Refused(f"There is no goal {goal} in {goals}. If the task serves no goal, ask the human first.")
 
-    def start(self, name, title, goal, level, base, now):
+    def start(self, name, title, goal, level, base, now, credits=None):
         self.check_goal(goal)
         if not NAME.fullmatch(name):
             raise Refused("A task id consists of letters, digits, '.', '-' and '_'.")
@@ -42,7 +45,7 @@ class Tasks:
             if self.path(name).exists():
                 raise Refused(f"Task {name} exists already.")
             task = {"id": name, "title": title, "goal": goal, "level": level, "base": base, "started": now.isoformat(),
-                    "finished": None, "tests_failed_first": False, "events": []}
+                    "finished": None, "tests_failed_first": False, "credits_at_start": credits, "events": []}
             write_json(self.path(name), task)
         return task
 
@@ -102,7 +105,7 @@ class Tasks:
     def check_may_continue(self, name):
         task = self.load(name)
         if task["finished"]:
-            raise Refused(f"Task {name} is finished.")
+            raise Refused(f"Task {name} is finished. Begin a new one with 'rdteam task start'.")
         if self.review_limit_reached(task):
             raise Refused(f"{len(self.review_rounds(task))} review rounds did not settle task {name}. "
                           + ASK.format(task=name))

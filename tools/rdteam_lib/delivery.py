@@ -9,6 +9,7 @@ from .tasks import last_event
 
 PR_FIELDS = "number,title,url,state,isDraft,baseRefName,headRefOid,files,statusCheckRollup"
 GREEN = ("SUCCESS", "NEUTRAL", "SKIPPED")
+FAILED = ("FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE")
 REVIEWERS = ("reviewer", "security")
 
 
@@ -102,6 +103,7 @@ class Delivery:
         blockers = merge_blockers(pull_request, default, task, self.project.config,
                                   self.mailbox.open_questions(blocking=True),
                                   any((self.project.root / ".github" / "workflows").glob("*.y*ml")))
+        self._note_ci_failure(task, pull_request)
         if blockers:
             raise Refused(f"Pull request {number} is not merged: {'; '.join(blockers)}.")
         self._gh("pr", "comment", str(number), "--body-file", last_event(task, "review", role="reviewer")["file"])
@@ -111,6 +113,14 @@ class Delivery:
         self.mailbox.send("lead", "human", f"Merged pull request {number}: {pull_request['title']} "
                           f"({pull_request['url']})", self.system.now())
         return pull_request
+
+    def _note_ci_failure(self, task, pull_request):
+        """For the metrics, once per revision."""
+        head = pull_request["headRefOid"]
+        failed = any((check.get("conclusion") or check.get("state")) in FAILED
+                     for check in pull_request["statusCheckRollup"] or [])
+        if failed and not last_event(task, "CI failure", head=head):
+            self.tasks.add_event(task["id"], "CI failure", self.system.now(), head=head)
 
     def cl_description(self, name):
         """Text for the human's submit. A project can have its own form in .team/cl-description.md."""

@@ -23,6 +23,8 @@ Keep `rdteam wait` running as a background shell command; it wakes you when a ro
 Show the question with its options and default, then pass the answer on: `rdteam answer <O-number> "..."`.
 Blocking questions first. Do not answer for the human unless the answer is already in the goals, spec or decisions.
 
+Proposals from Retro are questions too. When the human agrees: `rdteam add-rule <role or all> "<rule>"`.
+
 ## Requests for the team
 Check a request against the goals. If it fits, write it into the spec or send it: `rdteam send lead "..."`. If it is
 outside the goals or a non-goal, say so and ask whether the goals should change.

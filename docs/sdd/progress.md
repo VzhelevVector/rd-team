@@ -72,6 +72,12 @@
   and never by Builder; an answer of the human to a question of the task allows new attempts; without CI in the project
   the gate is the proof; level S needs a review too before Lead may merge.
   Open: the output format of real `p4` commands was not checked against a server (no client on this machine).
+- 2026-12-29: phase 9 implemented on branch `phase-9-menu-metrics-retro`: final skill, commands `help`, `advise`, `ask`,
+  `metrics`, `add-rule`, `task finish|bug`; `metrics.py`. 238 tests pass on Windows; 7 deliberate breaks were each caught.
+- 2026-12-29: live A3 passed in Bulgarian and English (Copilot CLI 1.0.129, headless).
+  Decisions: metrics are derived from the task record, so bugs found later still count; credits are given twice: of the
+  task's roles (exact, without Lead) and of the whole account meanwhile; Retro's proposals become project rules in
+  `.team/rules/` and only the human adds them; the Ask tab is an ordinary chat of the human outside the team.
 
 ## Handoff 2026-12-29 (phase 1 code done, macOS CI pending)
 - Goal: build all 12 phases one after another without asking for approval between them. Claude Code and macOS get
