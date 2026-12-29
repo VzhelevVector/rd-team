@@ -34,12 +34,12 @@ class Mailbox:
         with file_lock(self.guard):
             return self._add(self.all(), sender, to, text, now)
 
-    def ask(self, sender, text, now, blocking=False, default=None):
+    def ask(self, sender, text, now, blocking=False, default=None, task=None):
         if not blocking and not default:
             raise Refused("A question that does not block needs --default: the team continues with it.")
         with file_lock(self.guard):
             return self._add(self.all(), sender, "human", text, now, kind="question", blocking=blocking,
-                             default=default, answered=False)
+                             default=default, answered=False, task=task)
 
     def answer(self, reference, text, now):
         """The answer goes to Lead: the role that asked may have ended meanwhile."""
@@ -52,7 +52,7 @@ class Mailbox:
                 raise Refused(f"{reference} {reason}. Open questions: {waiting}.")
             question["answered"] = True
             return self._add(messages, "human", "lead", text, now, kind="answer", re=reference,
-                             question=question["text"], asked_by=question["from"])
+                             question=question["text"], asked_by=question["from"], task=question.get("task"))
 
     @staticmethod
     def _open(messages, blocking=None):
