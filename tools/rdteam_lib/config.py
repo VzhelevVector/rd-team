@@ -5,8 +5,8 @@ from pathlib import Path
 
 from .errors import Refused
 from .files import read_json, read_text
+from .roles import TEMPLATES, check_known
 
-TEMPLATES = Path(__file__).resolve().parents[2] / "templates"
 TEAM_DIR = ".team"
 CONFIG_NAME = "team.json"
 
@@ -23,6 +23,10 @@ def _flag(value):
     return isinstance(value, bool)
 
 
+def _text_map(value):
+    return isinstance(value, dict) and all(_text(item) for item in value.values())
+
+
 def _count(value):
     return isinstance(value, int) and not isinstance(value, bool) and value >= 1
 
@@ -35,12 +39,15 @@ FIELDS = {
     "test": (_text_list, "a list of commands"),
     "on_demand_roles": (_text_list, "a list of role names"),
     "vectorworks_roles": (_text_list, "a list of role names"),
+    "models": (_text_map, 'model names by role, for example {"builder": "claude-opus-5.5"}'),
     "auto_merge": (_flag, "true or false"),
     "protected_paths": (_text_list, "a list of paths"),
     "review_rounds": (_count, "a number from 1"),
     "advisor_calls": (_count, "a number from 1"),
     "keep_handoffs": (_count, "a number from 1"),
 }
+
+ROLE_FIELDS = ("on_demand_roles", "vectorworks_roles", "models")
 
 
 def validate(data, path):
@@ -50,6 +57,8 @@ def validate(data, path):
         is_valid, expected = FIELDS[field]
         if not is_valid(value):
             raise Refused(f"{path}: '{field}' must be {expected}, not {value!r}.")
+        if field in ROLE_FIELDS:
+            check_known(value, f"{path}: '{field}'")
     return data
 
 

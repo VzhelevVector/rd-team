@@ -25,6 +25,14 @@
   Decisions: `.team/` ignores itself with its own `.gitignore`/`.p4ignore`, no project file changes; `GOALS.md` lives in
   the SDD folder and counts only with the line "Status: approved ..."; the stop level starts 30 credits before the limit
   because the CLI accepts no smaller session limit; team sessions (`RDTEAM_ROLE` set) cannot raise the budget.
+- 2026-12-29: phase 4 implemented on branch `phase-4-roles-and-models`: 11 agents, `roles.json`, `models.json`,
+  `roles.py`, templates (core principle, handoff, state, bugs), skill `product`. 86 tests pass on Windows; 6 deliberate
+  breaks were each caught. Live smoke (Copilot CLI 1.0.129): all five core roles answered in character. The first run
+  failed for three agents with "No such agent": their descriptions were invalid YAML (`: ` in plain text). The header
+  test now uses a real YAML parser (PyYAML, development dependency) for all agents and skills.
+  Decisions: the Product persona has one source (`agents/team-product.md`), the skill points to it; projects can change
+  models with "models" in team.json; a session costs about 20 credits just to start (`totalNanoAiu` / 1e9 in the usage
+  file = credits), so roles are started only when needed.
 
 ## Handoff 2026-12-29 (phase 1 code done, macOS CI pending)
 - Goal: build all 12 phases one after another without asking for approval between them. Claude Code and macOS get

@@ -1,0 +1,29 @@
+{
+  "families": {"claude-": "Anthropic", "opus": "Anthropic", "sonnet": "Anthropic", "haiku": "Anthropic", "gpt-": "OpenAI", "gemini-": "Google", "grok-": "xAI", "mai-": "Microsoft"},
+  "copilot": {
+    "lead": {"model": "claude-opus-5.5", "effort": "high"},
+    "product": {"model": "claude-opus-5.5", "effort": "high"},
+    "builder": {"model": "claude-opus-5.5", "effort": "high"},
+    "verifier": {"model": "claude-sonnet-5.5", "effort": "high"},
+    "reviewer": {"model": "gpt-6.2-sol", "effort": "high"},
+    "advisor": {"model": "gpt-6.2-sol", "effort": "high"},
+    "researcher": {"model": "claude-sonnet-5.5", "effort": "medium"},
+    "security": {"model": "gpt-6.2-sol", "effort": "high"},
+    "domain-qa": {"model": "claude-opus-5.5", "effort": "high"},
+    "doc-writer": {"model": "claude-sonnet-5.5", "effort": "medium"},
+    "retro": {"model": "claude-sonnet-5.5", "effort": "medium"}
+  },
+  "claude": {
+    "lead": {"model": "opus", "effort": "high"},
+    "product": {"model": "opus", "effort": "high"},
+    "builder": {"model": "opus", "effort": "high"},
+    "verifier": {"model": "sonnet", "effort": "high"},
+    "reviewer": {"model": "sonnet", "effort": "high"},
+    "advisor": {"model": "sonnet", "effort": "high"},
+    "researcher": {"model": "sonnet", "effort": "medium"},
+    "security": {"model": "sonnet", "effort": "high"},
+    "domain-qa": {"model": "opus", "effort": "high"},
+    "doc-writer": {"model": "sonnet", "effort": "medium"},
+    "retro": {"model": "sonnet", "effort": "medium"}
+  }
+}
