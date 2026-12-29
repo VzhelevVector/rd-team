@@ -51,3 +51,34 @@ Setup for Copilot CLI: `mkdir demo; cd demo; git init`, then
 2. `/rd-team help`. Expected: the commands in groups and the roles.
 3. `/rd-team как да спра екипа?` and `/rd-team how do I stop the team?`. Expected: an explanation in the same language,
    the command `/rd-team stop`, an offer to run it. The team keeps running.
+
+## Claude Code (phase 11) - A1, A2, A3 are still to be checked by the human
+Record the version (`claude --version`) and the result of each step.
+
+Preparation: Git for Windows (on Windows), Python 3.10+ as `python`, `gh auth status` is fine. Run
+`claude --permission-mode bypassPermissions` once, accept the notice, leave with `/exit`.
+
+A1 - install
+1. `claude plugin marketplace add VzhelevVector/rd-team`, then `claude plugin install rd-team@rd-team`.
+2. Start `claude` in an empty Git folder and type `/rd-team:rd-team`.
+   Expected: "There is no team in this folder yet" and the common commands.
+
+A2 - start
+1. `/rd-team:rd-team init`, give a test command, for example `python -m unittest`.
+2. `/rd-team:rd-team start`. Expected: a new tab with Claude Code as Lead (`--agent rd-team:team-lead`); the chat prints the
+   lines `/clear` and `/rd-team:product`.
+3. In the Lead tab ask "What is your role and which session is this?". Expected: Lead and a session number such as
+   `20261229-...-lead`. This proves that the start hook works. If Lead does not know its session, the hook failed: run
+   `claude --debug` and look for `SessionStart`.
+4. Paste the two lines. Expected: Product greets you and starts the goals conversation.
+5. Type "what is the status?". Expected: Lead and Product run, "Credits: not tracked for Claude Code".
+6. `/rd-team:rd-team start` again. Expected: no new tab.
+7. Say "stop the team". Expected: the Lead tab closes, there is a new file in `.team/handoffs/lead/`.
+
+A3 - help
+1. `/rd-team:rd-team help` and `/rd-team:rd-team как да спра екипа?`. Expected: as in A3 above.
+
+Another maker for Reviewer
+1. In a terminal in the project: `python <plugin folder>/tools/rdteam.py advise "test"` with `CLAUDECODE=1` in the
+   environment. Expected with the Copilot CLI installed: a Copilot session answers; without it: a warning about the same
+   maker, then an answer from Claude.

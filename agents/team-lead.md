@@ -27,7 +27,7 @@ Choose the smallest one that is safe; the human can override it.
    `rdteam cl-description <id>`; the human submits.
 8. `rdteam task finish <id>`, then Retro as it says. Send Retro's proposals to the human with
    `rdteam ask-human "..." --default "change nothing"`; only the human applies them. Record progress, tick the plan,
-   write the handoff, `rdteam refresh`. A bug found later: `rdteam task bug <id>`.
+   write the handoff, then always `rdteam refresh`. A bug found later: `rdteam task bug <id>`.
 
 ## Delegating
 A brief contains: goal, files, acceptance criteria, what is already known, and the expected report. Never "see above".

@@ -11,7 +11,7 @@ from .mailbox import Mailbox, format_message
 from .records import Records
 from .roles import is_headless
 
-MAX_INJECTED_CHARS = 6000
+MAX_CONTEXT_CHARS = 9500  # Claude Code cuts the output of a hook at 10,000
 HANDOFF_TIME = "%Y%m%d-%H%M%S-%f"  # file names sort by age
 LAUNCHER = Path(__file__).resolve().parents[1] / "rdteam.py"
 
@@ -96,20 +96,20 @@ class Memory:
                   "command": f'"{sys.executable}" "{LAUNCHER}"'}
         for name, value in values.items():
             rules = rules.replace("{" + name + "}", str(value))
-        parts = [rules]
+        parts, files = [rules], []
         goals = goals_state(project.goals_path)
         if goals == "approved":
-            parts.append(_excerpt("Goals", project.goals_path))
+            files.append(("Goals", project.goals_path, read_text(project.goals_path)))
         else:
             parts.append(f"# Goals\nGOALS.md is {goals}: no work starts before the human approves the goals.")
         for name in ("all", role):
             if self.rules_path(name).exists():
-                parts.append(_excerpt("Rules of this project", self.rules_path(name)))
+                files.append(("Rules of this project", self.rules_path(name), read_text(self.rules_path(name))))
         state, handoff = self.earlier_work(rec)
         if handoff:
-            parts.append(_excerpt("Your last handoff", handoff))
+            files.append(("Your last handoff", handoff, read_text(handoff)))
         if state and state.exists():
-            parts.append(_excerpt("Your last state", state))
+            files.append(("Your last state", state, read_text(state)))
             if handoff and _is_newer(state, handoff):
                 parts.append("The state is newer than the handoff: do not repeat the steps it lists as done.")
         if role == "lead":
@@ -117,16 +117,29 @@ class Memory:
             saved = datetime.strptime(handoff.stem, HANDOFF_TIME).isoformat() if handoff else None
             messages = self.mailbox.since("lead", saved)
             if messages:
-                parts.append("# Messages since your last handoff\n" + "\n".join(map(format_message, messages)))
-        return "\n\n".join(parts)
+                files.append(("Messages since your last handoff", self.mailbox.path,
+                              "\n".join(map(format_message, messages))))
+        room = MAX_CONTEXT_CHARS - sum(len(part) + 2 for part in parts)
+        return "\n\n".join(parts + _fit(files, room))
 
 
 def _is_newer(path, than):
     return path.exists() and path.stat().st_mtime > Path(than).stat().st_mtime
 
 
-def _excerpt(title, path):
-    text = read_text(path).strip()
-    if len(text) > MAX_INJECTED_CHARS:
-        text = text[:MAX_INJECTED_CHARS] + f"\n[shortened, read the rest in {path}]"
-    return f"# {title} ({path})\n{text}"
+def _fit(files, room):
+    """The (title, path, text) entries as parts that together need at most this many characters. Short texts stay whole;
+    the long ones share what is left and keep their beginning and their end."""
+    texts = {}
+    waiting = sorted(files, key=lambda entry: len(entry[2]))
+    for number, (title, path, text) in enumerate(waiting):
+        head = f"# {title} ({path})\n"
+        share = room // (len(waiting) - number) - len(head) - 2
+        text = text.strip()
+        if len(text) > share:
+            note = "\n[... shortened, read all of it in the file ...]\n"
+            half = max(share - len(note), 0) // 2
+            text = text[:half] + note + text[len(text) - half:]
+        texts[title, path] = head + text
+        room -= len(texts[title, path]) + 2
+    return [texts[title, path] for title, path, _ in files]

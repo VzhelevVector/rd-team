@@ -8,11 +8,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import budget, hook, metrics, process, roles, setup
+from . import budget, hook, hosts, metrics, process, roles, setup
 from .config import find_project
 from .errors import Refused
 from .files import read_text
-from .lifecycle import CLI_NAMES, HOST, Lifecycle
+from .lifecycle import CLI_NAMES, Lifecycle
 from .locks import team_home
 from .mailbox import format_message
 from .system import System
@@ -56,7 +56,8 @@ class Context:
         project = find_project(self.env.get("RDTEAM_PROJECT") or self.cwd)
         if not project:
             raise Refused(f"There is no team in {self.cwd} yet. Run 'rdteam init' first.")
-        return Lifecycle(project, self.system, self.home)
+        host = hosts.current(project.config["host"], self.env, self.system.which)
+        return Lifecycle(project, self.system, self.home, host)
 
     def task(self, args):
         return args.task or self.env.get("RDTEAM_TASK") or None
@@ -204,11 +205,11 @@ def cmd_run_role(args, ctx):
     team.check_not_paused()
     task = ctx.task(args)
     team.check_role_may_work(args.role, task)
-    credits = team.check_can_start(args.role)
-    warning = roles.family_warning(args.role, HOST, team.project.config["models"])
+    host, warning = team.host_for(args.role, team.host)
+    credits = team.check_can_start(args.role, host=host)
     if warning:
         ctx.out(warning)
-    rec = team.create_session(args.role, text_argument(args.brief), credits, cwd=args.cwd, task=task)
+    rec = team.create_session(args.role, text_argument(args.brief), credits, cwd=args.cwd, host=host, task=task)
     code = team.run_session(rec["id"], ctx.env)
     if args.role == "advisor" and task and code == 0:
         team.tasks.add_help(task, "advisor", ctx.system.now())

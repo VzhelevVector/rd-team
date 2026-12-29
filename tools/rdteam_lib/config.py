@@ -38,6 +38,7 @@ def _count(value):
 FIELDS = {
     "project": (_text, "a name"),
     "vcs": (lambda value: value in ("git", "perforce"), '"git" or "perforce"'),
+    "host": (lambda value: value in ("auto", "copilot", "claude"), '"auto", "copilot" or "claude"'),
     "sdd_dir": (_text, "a folder, relative to the project or absolute"),
     "build": (_text_list, "a list of commands"),
     "test": (_text_list, "a list of commands"),

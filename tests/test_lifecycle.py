@@ -147,6 +147,13 @@ def test_windows_tab_keeps_semicolons_in_paths():
     assert not any(";" in part.replace(r"\;", "") for part in argv)
 
 
+def real_team(folder):
+    """Real processes, but never the real CLI: the tests put their own program in its place."""
+    team = Team(folder, System())
+    team.system.which = lambda program: None
+    return team
+
+
 CHILD = """
 import os, pathlib, sys, time
 pathlib.Path(sys.argv[1]).write_text(os.environ["RDTEAM_ROLE"] + " " + os.environ["RDTEAM_RUN"])
@@ -158,7 +165,7 @@ sys.exit(3)
 
 @pytest.mark.parametrize("seconds, closes", [("0", False), ("120", True)])
 def test_real_session_is_recorded_and_closed_on_request(tmp_path, monkeypatch, seconds, closes):
-    team = Team(tmp_path, System.__new__(System))
+    team = real_team(tmp_path)
     monkeypatch.setattr(lifecycle, "CLOSE_GRACE_SECONDS", 0)
     seen = tmp_path / "seen.txt"
     monkeypatch.setattr(copilot_cli, "build_argv", lambda *a, **k: [sys.executable, "-c", CHILD, str(seen), seconds])
@@ -186,7 +193,7 @@ time.sleep(4)
 
 
 def test_real_inner_process_is_recorded_and_ends_with_the_session(tmp_path, monkeypatch):
-    team = Team(tmp_path, System())
+    team = real_team(tmp_path)
     names = ("python", "python3", f"python3.{sys.version_info.minor}")
     monkeypatch.setattr(lifecycle, "CLI_NAMES", names)
     monkeypatch.setattr(copilot_cli, "build_argv", lambda *a, **k: [sys.executable, "-c", OUTER])

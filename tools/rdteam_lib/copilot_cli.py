@@ -2,6 +2,7 @@
 from pathlib import Path
 
 PROGRAM = "copilot"
+TRACKS_CREDITS = True
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 
 
