@@ -42,6 +42,14 @@ class Memory:
         name = rec["id"] if is_headless(rec["role"]) else rec["role"]
         return self.project.team_dir / "state" / f"{name}.md"
 
+    def rules_path(self, name):
+        return self.project.team_dir / "rules" / f"{name}.md"
+
+    def add_rule(self, name, text):
+        """An improvement the human agreed to; every new session of the role receives it."""
+        path = self.rules_path(name)
+        write_text(path, (read_text(path) if path.exists() else "") + f"- {' '.join(text.split())}\n")
+
     def handoff_dir(self, role):
         return self.project.team_dir / "handoffs" / role
 
@@ -94,6 +102,9 @@ class Memory:
             parts.append(_excerpt("Goals", project.goals_path))
         else:
             parts.append(f"# Goals\nGOALS.md is {goals}: no work starts before the human approves the goals.")
+        for name in ("all", role):
+            if self.rules_path(name).exists():
+                parts.append(_excerpt("Rules of this project", self.rules_path(name)))
         state, handoff = self.earlier_work(rec)
         if handoff:
             parts.append(_excerpt("Your last handoff", handoff))
