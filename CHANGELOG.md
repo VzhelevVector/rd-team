@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.0
+- macOS: tabs in iTerm2, windows in Terminal, notifications, no sleep while a role works; not verified live yet
+
 ## 0.2.0
 - Claude Code: the same team, not verified live yet; Reviewer and Advisor use the Copilot CLI when it is installed
 - The start information of a session fits into the limit of both tools; long files keep their beginning and end

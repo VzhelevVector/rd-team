@@ -2,7 +2,8 @@
 name: rd-team
 description: "Start, stop and talk to the rd-team AI development team in the current project. Use for /rd-team and for questions about running the team, in any language."
 ---
-`rdteam` below means: `python "<plugin folder>/tools/rdteam.py"`. The plugin folder is two levels above the base
+`rdteam` below means: `python "<plugin folder>/tools/rdteam.py"`
+(on macOS `python3`). The plugin folder is two levels above the base
 directory of this skill. Answer in the language of the human. Do only what this page says.
 
 What the human typed after the command decides:

@@ -273,8 +273,12 @@ class Lifecycle:
 
     def open_lead(self, credits, news="", refreshed_from=None):
         rec = self.create_session("lead", LEAD_BRIEF + news, credits, refreshed_from=refreshed_from)
-        self.system.open_tab(f"{self.project.config['project']} - Lead", self.project.root,
-                             [sys.executable, str(LAUNCHER), "session", rec["id"]])
+        try:
+            self.system.open_tab(f"{self.project.config['project']} - Lead", self.project.root,
+                                 [sys.executable, str(LAUNCHER), "session", rec["id"]])
+        except (Refused, OSError):
+            self.records.kill(rec["id"], self.system)
+            raise
         deadline = self.system.monotonic() + TAB_TIMEOUT_SECONDS
         while self.records.load(rec["id"])["status"] == "starting":
             if self.system.monotonic() >= deadline:
