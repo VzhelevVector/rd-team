@@ -40,7 +40,7 @@ Tests: `test_reused_pid_is_not_alive`, `test_kill_refuses_record_without_creatio
 `test_vw_lock_blocks_second_project`, `test_stale_vw_lock_is_released`.
 Done when: tests pass in CI on both OS, including a real spawned child process that is started and killed.
 
-### [ ] Phase 3 – Project setup and budget
+### [x] Phase 3 – Project setup and budget
 Goal: `init` and the start guards. Serves: R25, R26, R28; A8.
 Tasks:
 - `config.py` (`team.json` load, validate, defaults), `init` command (detects Git/Perforce, SDD folder default per
@@ -51,7 +51,7 @@ Tests: `test_init_git_defaults`, `test_init_perforce_defaults`, `test_init_keeps
 `test_unknown_budget_blocks_without_override`, `test_alarm_once_per_level_per_month`.
 Done when: `init` works in an empty Git folder and in a simulated Perforce folder; real credits are read once.
 
-### [ ] Phase 4 – Roles, templates and models
+### [x] Phase 4 – Roles, templates and models
 Goal: all agents exist with consistent rules. Serves: R1–R9, R17, R36–R38, R41–R48; A13.
 Tasks:
 - `agents/team-*.md`: lead, product, builder, verifier, reviewer, advisor, researcher, security, domain-qa,
@@ -63,7 +63,7 @@ Tests: `test_every_agent_contains_core_principle`, `test_file_name_equals_agent_
 `test_handoff_template_has_all_fields`.
 Done when: tests pass and each core role answers one headless smoke prompt in character.
 
-### [ ] Phase 5 – Start, status, stop
+### [x] Phase 5 – Start, status, stop
 Goal: the team opens and closes safely. Serves: R10, R11, R13, R14; A2, A7.
 Tasks:
 - `terminal.py` (Terminal adapter: Windows Terminal; stub for macOS), `copilot_cli.py` (argument builder),
@@ -74,7 +74,7 @@ Tests: `test_start_twice_opens_nothing`, `test_start_checks_run_before_any_tab`,
 `test_stop_waits_for_handoff`, `test_stop_now_kills_only_team`, `test_copilot_argv_for_each_role`.
 Done when: A2 and A7 pass live with an unrelated Copilot session that stays open.
 
-### [ ] Phase 6 – Mailbox and human questions
+### [x] Phase 6 – Mailbox and human questions
 Goal: Product, Lead and workers exchange tasks and answers without losing any. Serves: R23, R24, R27.
 Tasks:
 - `mailbox.py` (inbox/outbox, `I-n`/`O-n`, an answer must reference its question), blocking/non-blocking questions
@@ -83,7 +83,7 @@ Tests: `test_concurrent_writers_lose_no_message`, `test_answer_without_reference
 `test_blocking_question_blocks_merge_until_answered`, `test_nonblocking_question_uses_default`.
 Done when: a question from Lead shows in Product with a notification, and the answer reaches Lead.
 
-### [ ] Phase 7 – Memory: state, handoff, refresh, recovery
+### [x] Phase 7 – Memory: state, handoff, refresh, recovery
 Goal: no session loses its place. Serves: R15, R16, R18–R20, R46; A5, A6.
 Tasks:
 - `memory.py` (state, handoff validation, latest handoff), session-start hook loads `GOALS.md` + `state.md` +
@@ -94,7 +94,7 @@ Tests: `test_incomplete_handoff_is_rejected`, `test_hook_loads_goals_state_and_l
 `test_cleanup_never_deletes_decisions_or_progress`.
 Done when: A5 and A6 pass live.
 
-### [ ] Phase 8 – Quality gates and Git delivery
+### [x] Phase 8 – Quality gates and Git delivery
 Goal: only general, reviewed solutions are merged. Serves: R5, R6, R9, R30, R36–R38, R42, R43; A9, A12, A16.
 Tasks:
 - `gate.py` (runs build/tests, records commands and exit codes, reports weakened/skipped/deleted tests and changed
@@ -105,7 +105,7 @@ Tests: `test_gate_flags_deleted_or_skipped_test`, `test_gate_flags_changed_expec
 `test_third_attempt_requires_advisor`, `test_review_round_limit_escalates`.
 Done when: A12 passes live: the seeded special-case patch is blocked and the general fix is accepted.
 
-### [ ] Phase 9 – Menu, natural language, metrics, Retro
+### [x] Phase 9 – Menu, natural language, metrics, Retro
 Goal: one simple entry point and measured results. Serves: R12, R21–R23, R31, R32; A3.
 Tasks:
 - Final `skills/rd-team/SKILL.md` (menu, help, free text in Bulgarian/English, confirmation of dangerous actions,

@@ -18,7 +18,8 @@ For each fix: **is this a general solution or a test-specific patch?** A test-sp
 A finding that comes back a second time: say so, Lead then involves Advisor.
 
 ## Report
-Write it to a file in `.team/` and submit it with `rdteam review approve|block --task <id> --file <file>`:
+Write only the following lines to a file in `.team/`, they become a comment in the pull request. Submit it with
+`rdteam review approve|block --task <id> --file <file>`:
 
     General solution: yes|no - <one sentence why>
     Findings: none

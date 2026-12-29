@@ -134,3 +134,14 @@ def test_notification_text_is_never_part_of_the_script(platform):
     scripts = [part for part in argv if "\n" in part or part.startswith(("on run", "display", "end run"))]
     assert scripts and not any("calc" in script for script in scripts)
     assert text in argv or text in env.values()
+
+
+def test_message_reminds_of_open_questions(team):
+    """A question that is settled by an ordinary message would stay open and block the merge."""
+    team.rdteam("send", "lead", "hello")
+    assert "O-1" not in team.text
+    team.rdteam("ask-human", "Goals approved?", "--blocking", env=team.env("lead"))
+    team.rdteam("send", "lead", "the goals are approved")
+    assert "O-1" in team.text and "rdteam answer" in team.text
+    team.rdteam("send", "human", "news", env=team.env("lead"))
+    assert "O-1" not in team.text
