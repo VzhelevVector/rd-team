@@ -324,6 +324,8 @@ def main(argv=None, ctx=None):
         ctx = Context(system=System(), cwd=Path.cwd(), home=team_home(), env=dict(os.environ))
     args = build_parser().parse_args(argv)
     try:
+        if ctx.role and args.command not in ("hook", "session"):
+            ctx.team().check_still_ours(ctx.run_id)
         code = args.function(args, ctx) or 0
         if ctx.role and args.command not in ("hook", "session", "leave", "refresh", "wait"):
             signal_text = ctx.team().signal(ctx.role)

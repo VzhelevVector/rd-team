@@ -1,4 +1,7 @@
-"""One JSON file per session that rd-team started, in .team/run/."""
+"""One JSON file per session that rd-team started, in .team/run/.
+
+"processes" of a session starts with its launcher process (for the human's chat: the chat itself), followed by the
+processes of the CLI. A CLI may consist of several: the Copilot CLI is an outer process that starts an inner one."""
 from datetime import datetime
 from pathlib import Path
 
@@ -70,6 +73,11 @@ class Records:
             age = system.now() - datetime.fromisoformat(rec["created"])
             return age.total_seconds() < STARTING_GRACE_SECONDS
         return any(process.is_alive(p, system) for p in rec["processes"])
+
+    def is_orphaned(self, rec, system):
+        """The launcher process of the session is gone, but a part of its CLI still runs, out of anyone's control."""
+        return (self.is_live(rec, system) and bool(rec["processes"])
+                and not process.is_alive(rec["processes"][0], system))
 
     def live(self, system):
         return [rec for rec in self.all() if self.is_live(rec, system)]

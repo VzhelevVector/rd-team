@@ -9,9 +9,6 @@ from rdteam_lib.errors import Refused
 from rdteam_lib.mailbox import Mailbox
 from rdteam_lib.memory import LAUNCHER
 
-LEAD = {"RDTEAM_ROLE": "lead", "RDTEAM_RUN": "x"}
-BUILDER = {"RDTEAM_ROLE": "builder", "RDTEAM_RUN": "y"}
-
 WRITER = """
 import sys
 sys.path.insert(0, sys.argv[1])
@@ -37,7 +34,7 @@ def test_concurrent_writers_lose_no_message(tmp_path):
 
 
 def test_question_reaches_the_human_and_the_answer_reaches_lead(team):
-    assert team.rdteam("ask-human", "Which port?", "--blocking", "--default", "8080", env=BUILDER) == 0
+    assert team.rdteam("ask-human", "Which port?", "--blocking", "--default", "8080", env=team.env("builder")) == 0
     assert "O-1" in team.text
     assert any("Which port?" in text for _, text in team.system.notifications)
 
@@ -47,15 +44,15 @@ def test_question_reaches_the_human_and_the_answer_reaches_lead(team):
     assert "Which port?" in team.text and "8080" in team.text and "builder" in team.text
 
     assert team.rdteam("answer", "O-1", "9090") == 0
-    team.rdteam("inbox", env=LEAD)
+    team.rdteam("inbox", env=team.env("lead"))
     assert "9090" in team.text and "Which port?" in team.text and "builder" in team.text
-    team.rdteam("inbox", env=LEAD)
+    team.rdteam("inbox", env=team.env("lead"))
     assert "9090" not in team.text
 
 
 @pytest.mark.parametrize("reference", ["O-9", "I-1", "port"])
 def test_answer_without_reference_is_rejected(team, reference):
-    team.rdteam("ask-human", "Which port?", "--blocking", env=LEAD)
+    team.rdteam("ask-human", "Which port?", "--blocking", env=team.env("lead"))
     team.rdteam("send", "lead", "hello")
     assert team.rdteam("answer", reference, "9090") != 0
     assert "O-1" in team.text, "the refusal names the questions that can be answered"
@@ -63,40 +60,40 @@ def test_answer_without_reference_is_rejected(team, reference):
 
 def test_blocking_question_blocks_until_answered(team):
     box = Mailbox(team.root / ".team")
-    team.rdteam("ask-human", "Delete the old data?", "--blocking", env=LEAD)
-    team.rdteam("ask-human", "Which color?", "--default", "blue", env=LEAD)
+    team.rdteam("ask-human", "Delete the old data?", "--blocking", env=team.env("lead"))
+    team.rdteam("ask-human", "Which color?", "--default", "blue", env=team.env("lead"))
     assert [q["id"] for q in box.open_questions(blocking=True)] == ["O-1"]
-    assert team.rdteam("answer", "O-1", "yes", env=LEAD) != 0, "the team must not answer itself"
+    assert team.rdteam("answer", "O-1", "yes", env=team.env("lead")) != 0, "the team must not answer itself"
     assert team.rdteam("answer", "O-1", "yes") == 0
     assert box.open_questions(blocking=True) == []
     assert team.rdteam("answer", "O-1", "no") != 0
 
 
 def test_nonblocking_question_uses_default(team):
-    assert team.rdteam("ask-human", "Which color?", env=LEAD) != 0 and "--default" in team.text
-    assert team.rdteam("ask-human", "Which color?", "--default", "blue", env=LEAD) == 0
+    assert team.rdteam("ask-human", "Which color?", env=team.env("lead")) != 0 and "--default" in team.text
+    assert team.rdteam("ask-human", "Which color?", "--default", "blue", env=team.env("lead")) == 0
     assert "Continue with: blue" in team.text
     assert team.system.notifications == []
     assert team.rdteam("answer", "O-1", "red") == 0
-    team.rdteam("inbox", env=LEAD)
+    team.rdteam("inbox", env=team.env("lead"))
     assert "red" in team.text
 
 
 def test_wait_ends_with_the_first_message(team):
     team.system.on_sleep = lambda: team.system.elapsed > 9 and Mailbox(team.root / ".team").send(
         "human", "lead", "please hurry", team.system.now())
-    assert team.rdteam("wait", env=LEAD) == 0
+    assert team.rdteam("wait", env=team.env("lead")) == 0
     assert "please hurry" in team.text and team.system.elapsed >= 9
 
 
 def test_wait_of_lead_follows_stop_and_resume(team):
     team.rdteam("pause")
     team.system.on_sleep = lambda: team.system.elapsed > 9 and team.lifecycle.resume()
-    team.rdteam("wait", env=LEAD)
+    team.rdteam("wait", env=team.env("lead"))
     assert "RESUME" in team.text and team.system.elapsed >= 9
 
     team.system.on_sleep = lambda: team.lifecycle._set(team.lifecycle.stop_flag)
-    team.rdteam("wait", env=LEAD)
+    team.rdteam("wait", env=team.env("lead"))
     assert "STOP" in team.text
 
 

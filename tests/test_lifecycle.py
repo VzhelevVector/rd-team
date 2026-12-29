@@ -4,7 +4,7 @@ import sys
 import pytest
 
 from fakes import Team, filled_handoff
-from rdteam_lib import copilot_cli, lifecycle, memory, roles, terminal
+from rdteam_lib import copilot_cli, lifecycle, memory, process, roles, terminal
 from rdteam_lib.cli import Context, main
 from rdteam_lib.config import TEMPLATES
 from rdteam_lib.errors import Refused
@@ -176,3 +176,23 @@ def test_real_session_is_recorded_and_closed_on_request(tmp_path, monkeypatch, s
         assert life.report_path(rec["id"]).read_text(encoding="utf-8").strip() == "my report"
     else:
         assert code == 0
+
+
+OUTER = """
+import subprocess, sys, time
+inner = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+time.sleep(4)
+"""
+
+
+def test_real_inner_process_is_recorded_and_ends_with_the_session(tmp_path, monkeypatch):
+    team = Team(tmp_path, System())
+    names = ("python", "python3", f"python3.{sys.version_info.minor}")
+    monkeypatch.setattr(lifecycle, "CLI_NAMES", names)
+    monkeypatch.setattr(copilot_cli, "build_argv", lambda *a, **k: [sys.executable, "-c", OUTER])
+    life = team.lifecycle
+    rec = life.create_session("builder", "do it", max_credits=None)
+    life.run_session(rec["id"], dict(os.environ))
+    done = life.records.load(rec["id"])
+    assert len(done["processes"]) >= 3
+    assert not any(process.is_alive(p, life.system) for p in done["processes"][1:])

@@ -192,3 +192,56 @@ def test_product_is_woken_when_lead_dies(team):
     team.system.on_sleep = lambda: team.system.elapsed > 20 and team.system.processes.pop(pid, None)
     assert team.rdteam("wait") == 0
     assert "Lead ended unexpectedly" in team.text and team.system.elapsed > 20
+
+
+def crash_leaving_the_inner_cli(team):
+    """The Copilot CLI is an outer process that starts an inner one; here only the inner one survives."""
+    team.rdteam("start")
+    lead = team.live()["lead"]
+    wrapper = lead["processes"][0]
+    outer, inner = team.system.add(71, wrapper["pid"], 210), team.system.add(72, 71, 220)
+    team.lifecycle.records.update(lead["id"], processes=[wrapper, outer, inner])
+    del team.system.processes[wrapper["pid"]], team.system.processes[71]
+    return lead
+
+
+def test_leftover_of_a_crashed_lead_is_ended_before_a_new_one_starts(team):
+    crashed = crash_leaving_the_inner_cli(team)
+    team.rdteam("status")
+    assert "ended unexpectedly" in team.text
+    team.system.on_open_tab = lambda argv: (team.tab_opens(argv), team.system.processes.get(72) and pytest.fail(
+        "two Leads at the same time"))
+    assert team.rdteam("start") == 0
+    assert team.system.terminated == [72]
+    assert team.live()["lead"]["id"] != crashed["id"]
+    assert crashed["id"] in team.lifecycle.brief_path(team.live()["lead"]["id"]).read_text(encoding="utf-8")
+
+
+def test_stop_ends_a_leftover_that_can_no_longer_answer(team):
+    crash_leaving_the_inner_cli(team)
+    assert team.rdteam("stop", "--timeout", "10") == 0
+    assert 72 not in team.system.processes
+
+
+def test_replaced_session_can_no_longer_act(team):
+    crashed = crash_leaving_the_inner_cli(team)
+    assert team.rdteam("send", "human", "still here", env=env_of(crashed)) == 0
+    team.rdteam("start")
+    assert team.rdteam("send", "human", "still here", env=env_of(crashed)) != 0
+    assert "no longer" in team.text
+
+
+def test_fresh_session_does_not_refresh_again_at_once(team):
+    """A new session already starts with a part of its context used; a low limit must not cause an endless chain."""
+    path = team.root / ".team/team.json"
+    path.write_text(json.dumps({**json.loads(path.read_text()), "refresh_at": 20}))
+    team.rdteam("start")
+    first = team.live()["lead"]
+    team.rdteam("context", "25", env=env_of(first))
+    assert "REFRESH" in team.text
+    hand_off(team, first)
+    team.rdteam("refresh", env=env_of(first))
+    second = team.live()["lead"]
+    for used, expected in ((25, False), (30, False), (35, True)):
+        team.rdteam("context", str(used), env=env_of(second))
+        assert ("REFRESH" in team.text) is expected, used

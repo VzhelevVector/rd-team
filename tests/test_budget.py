@@ -2,9 +2,8 @@ from datetime import datetime
 
 import pytest
 
-from fakes import FakeSystem
+from fakes import FakeSystem, Team
 from rdteam_lib import budget
-from rdteam_lib.cli import Context, main
 from rdteam_lib.errors import Refused
 
 
@@ -59,16 +58,13 @@ def test_alarm_once_per_level_per_month(tmp_path):
 
 
 def test_only_the_human_raises_the_stop(tmp_path):
-    system = system_with(100_000)
-
-    def run(env):
-        ctx = Context(system=system, cwd=tmp_path, home=tmp_path, env=env, out=lambda _: None)
-        return main(["budget", "--stop-at", "120000"], ctx)
-
-    assert run({"RDTEAM_ROLE": "lead"}) != 0
-    assert budget.read_status(system, tmp_path).level == "stop"
-    assert run({}) == 0
-    assert budget.read_status(system, tmp_path).level == "warn"
+    team = Team(tmp_path)
+    team.system.credits = 100_000
+    assert team.rdteam("budget", "--stop-at", "120000", env=team.env("lead")) != 0
+    assert "human" in team.text
+    assert budget.read_status(team.system, team.home).level == "stop"
+    assert team.rdteam("budget", "--stop-at", "120000") == 0
+    assert budget.read_status(team.system, team.home).level == "warn"
 
 
 @pytest.mark.parametrize("answer, used", [

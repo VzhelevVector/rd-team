@@ -49,6 +49,19 @@
   of an open question and goes to Lead; a message counts as settled only when a later handoff covers it, until then a new
   Lead session gets it again; team sessions cannot answer questions themselves; one `wait` command for all events.
 - CI note: one macOS job of PR #2 was cancelled by GitHub ("not acquired by Runner"), it has to be started again.
+- 2026-12-29: phase 7 implemented on branch `phase-7-memory-and-recovery`: commands `context`, `refresh`, `cleanup`,
+  recovery in `start`, keep-awake, handoff per task. 147 tests pass on Windows; 16 deliberate breaks were each caught.
+- 2026-12-29: live checks with real sessions (Copilot CLI 1.0.129, Windows, headless Product chat):
+  A2 passed (Lead tab, chat becomes Product after `new_context`, second start opens nothing); question and answer passed;
+  A5, A6 and A7 passed. Not checked live: `new_context` in an interactive Product tab, the look of the notification.
+  The first A5 run looked fine but was wrong: the Copilot CLI is an outer process that starts an inner one, only the
+  outer one was recorded, so after the crash the old Lead went on next to the new one. Fixed in general: a session is the
+  whole tree of its CLI processes; a session without its launcher counts as crashed and its leftovers are ended before a
+  new Lead starts; a session that was replaced can no longer use `rdteam`. The repeated run passed.
+  Decisions: the limit is `refresh_at` in team.json instead of an environment variable (a new tab does not inherit it);
+  a refreshed session may refresh again only after 10 % more context, because sessions start with about 25 % used;
+  headless roles have a state per session and get only the handoff of their own task; only working roles keep the
+  machine awake, Lead does not; machine and screen stay awake only for roles that use Vectorworks.
 
 ## Handoff 2026-12-29 (phase 1 code done, macOS CI pending)
 - Goal: build all 12 phases one after another without asking for approval between them. Claude Code and macOS get

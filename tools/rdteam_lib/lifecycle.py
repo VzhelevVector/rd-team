@@ -16,6 +16,9 @@ TAB_TIMEOUT_SECONDS = 60
 SETTLE_SECONDS = 3
 CLOSE_GRACE_SECONDS = 15  # time for the last message after "rdteam leave"
 POLL_SECONDS = 1
+EARLY_SECONDS = 10  # the CLI starts its inner processes in this time; later changes are rare
+LOOK_SECONDS = 10
+MIN_CONTEXT_WORK = 10  # % of the context a refreshed session uses before it may refresh again
 CLI_NAMES = ("copilot", "claude", "node")
 HOST = "copilot"
 
@@ -52,15 +55,16 @@ class Lifecycle:
         return self.project.team_dir / "logs" / f"{run_id}.usage.json"
 
     def live(self):
-        """The newest live session of each role."""
-        return {rec["role"]: rec for rec in self.records.live(self.system)}
+        """The newest working session of each role."""
+        return {rec["role"]: rec for rec in self.records.live(self.system)
+                if not self.records.is_orphaned(rec, self.system)}
 
     # --- one session
 
-    def create_session(self, role, brief, max_credits, cwd=None, program=None, task=None):
+    def create_session(self, role, brief, max_credits, cwd=None, program=None, task=None, **fields):
         rec = self.records.create(role, self.system, task=task, cwd=str(cwd or self.project.root), program=program,
                                   max_credits=max_credits,
-                                  vectorworks=role in self.project.config["vectorworks_roles"])
+                                  vectorworks=role in self.project.config["vectorworks_roles"], **fields)
         write_text(self.brief_path(rec["id"]), brief)
         return rec
 
@@ -87,11 +91,9 @@ class Lifecycle:
             child_env = {**env, "RDTEAM_ROLE": role, "RDTEAM_RUN": run_id, "RDTEAM_PROJECT": str(self.project.root)}
             child = self.system.start(argv, rec["cwd"], child_env, None if interactive else report)
             cli = {"pid": child.pid, "created": self.system.created(child.pid)}
-            self.records.update(run_id, processes=[me, cli])
-            if rec["vectorworks"]:
-                self.vectorworks.acquire(run_id, self.project.root, role, [me, cli], self.system)
+            self._set_processes(rec, [me, cli])
             with self.system.keep_awake(awake_mode(rec)):
-                code = self._wait(run_id, child, cli)
+                code = self._wait(rec, child, [me, cli])
         finally:
             # After an error of the launcher the CLI may still run; then the session stays live in the records.
             if child is None or child.poll() is not None:
@@ -100,18 +102,38 @@ class Lifecycle:
                 self.records.update(run_id, status="ended", exit_code=code, ended=self._now())
         return code
 
-    def _wait(self, run_id, child, cli):
+    def _set_processes(self, rec, processes):
+        self.records.update(rec["id"], processes=processes)
+        if rec["vectorworks"]:
+            self.vectorworks.acquire(rec["id"], self.project.root, rec["role"], processes, self.system)
+
+    def _wait(self, rec, child, processes):
+        """Until the CLI ends or asks to be closed. Nothing of the CLI is left running afterwards."""
+        started = look_at = self.system.monotonic()
         close_at = None
         while child.poll() is None:
-            if close_at is None and self.records.load(run_id).get("close_requested"):
-                close_at = self.system.monotonic() + CLOSE_GRACE_SECONDS
-            if close_at is not None and self.system.monotonic() >= close_at:
-                if cli["created"]:
-                    process.kill([cli], self.system)
-                child.wait()
-                return 0
+            now = self.system.monotonic()
+            if now >= look_at:
+                look_at = now + (POLL_SECONDS if now - started < EARLY_SECONDS else LOOK_SECONDS)
+                processes = self._look_for_cli_processes(rec, processes)
+            if close_at is None and self.records.load(rec["id"]).get("close_requested"):
+                close_at = now + CLOSE_GRACE_SECONDS
+            if close_at is not None and now >= close_at:
+                break
             self.system.sleep(POLL_SECONDS)
-        return child.wait()
+        closed_by_us = child.poll() is None
+        process.kill([p for p in processes[1:] if p["created"]], self.system)
+        code = child.wait()
+        return 0 if closed_by_us else code
+
+    def _look_for_cli_processes(self, rec, processes):
+        known = {(p["pid"], p["created"]) for p in processes}
+        new = [{"pid": p.pid, "created": p.created} for p in process.own_tree(processes[1:], self.system.table())
+               if (p.pid, p.created) not in known and process.program(p) in CLI_NAMES]
+        if new:
+            processes = processes + new
+            self._set_processes(rec, processes)
+        return processes
 
     def _now(self):
         return self.system.now().isoformat(timespec="seconds")
@@ -145,6 +167,9 @@ class Lifecycle:
             if rec.get("external") or rec["status"] not in LIVE_STATES:
                 continue
             is_live = self.records.is_live(rec, self.system)
+            if self.records.is_orphaned(rec, self.system):
+                self.records.kill(rec["id"], self.system)
+                is_live = False
             if not is_live:
                 self.records.update(rec["id"], status="lost")
             (running if is_live else lost).append(
@@ -171,18 +196,23 @@ class Lifecycle:
         if workers:
             raise Refused(f"Still running: {', '.join(workers)}. Refresh after their reports.")
         with file_lock(self.project.team_dir / "start.lock"):
-            new = self.open_lead(self.check_can_start("lead"))
+            new = self.open_lead(self.check_can_start("lead"), refreshed_from=run_id)
             self.records.update(run_id, close_requested=self._now())
         return new
 
     def report_context(self, run_id, used):
         """True when the session should hand over to a fresh one."""
-        self.records.update(run_id, context=used)
-        return used >= self.project.config["refresh_at"]
+        rec = self.records.load(run_id)
+        at_start = rec.get("context_at_start", used)
+        self.records.update(run_id, context=used, context_at_start=at_start)
+        limit = self.project.config["refresh_at"]
+        if rec.get("refreshed_from"):
+            limit = max(limit, at_start + MIN_CONTEXT_WORK)
+        return used >= limit
 
-    def open_lead(self, credits, news=""):
+    def open_lead(self, credits, news="", refreshed_from=None):
         rec = self.create_session("lead", LEAD_BRIEF + news, credits,
-                                  program=self.system.which(copilot_cli.PROGRAM))
+                                  program=self.system.which(copilot_cli.PROGRAM), refreshed_from=refreshed_from)
         self.system.open_tab(f"{self.project.config['project']} - Lead", self.project.root,
                              [sys.executable, str(LAUNCHER), "session", rec["id"]])
         deadline = self.system.monotonic() + TAB_TIMEOUT_SECONDS
@@ -232,6 +262,9 @@ class Lifecycle:
         self._set(self.stop_flag)
         deadline = self.system.monotonic() + timeout
         while True:
+            for rec in self.records.live(self.system):
+                if not rec.get("external") and self.records.is_orphaned(rec, self.system):
+                    self.records.kill(rec["id"], self.system)
             live = self.records.live(self.system)
             working = [rec["role"] for rec in live if not rec.get("external")]
             if not working:
@@ -287,6 +320,13 @@ class Lifecycle:
             raise Refused("The team is stopping. No new session is opened.")
         if self.pause_flag.exists():
             raise Refused("The team is paused by the human. No new session is opened.")
+
+    def check_still_ours(self, run_id):
+        """A session that was replaced or given up must not go on beside its successor."""
+        status = self.records.load(run_id)["status"]
+        if status not in LIVE_STATES:
+            raise Refused(f"This session no longer belongs to the team (it is recorded as {status}). Change nothing "
+                          "more and end here.")
 
     def signal(self, role):
         """What a team session has to do now because the human said so, or None."""
