@@ -91,6 +91,13 @@
   (same size, same second). The gate now runs without compiled copies; a deterministic test covers it.
 - 2026-12-29: the human allowed merging. PR #1 to #6 are merged. Phases 3 to 9 ticked. Several macOS jobs were cancelled by
   GitHub because no runner was free; their code is contained in later pull requests that passed on macOS.
+- 2026-12-29: phase 11 implemented on branch `phase-11-claude-code` (version 0.2.0): `claude_cli.py`, `hosts.py`, setting
+  `host`. 274 tests pass on Windows; 8 deliberate breaks were each caught. **Not verified live**: there is no Claude Code on
+  this machine; exact steps for A1 to A3 are in `tests/live/README.md`.
+  Decisions: the team runs in the tool it was started from; Reviewer and Advisor run in the Copilot CLI when it is installed,
+  otherwise on another Claude model with a warning; no budget check and "unknown" credits; the marks of a running Claude Code
+  session are removed for new sessions, because it refuses to start inside itself; the start information is fitted into
+  9,500 characters for both tools, because Claude Code cuts it at 10,000.
 
 ## Handoff 2026-12-29 (phase 1 code done, macOS CI pending)
 - Goal: build all 12 phases one after another without asking for approval between them. Claude Code and macOS get
