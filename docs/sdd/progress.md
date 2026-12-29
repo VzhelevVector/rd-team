@@ -12,6 +12,12 @@
 - 2026-12-29: phase 1 implemented (commit 5bf4159): 4 tests pass locally, CI green on Windows 3.10/3.12; macOS jobs
   still queued. Spike (a)-(c) = yes, see research.md section 14. The hook tests were not run against a version
   without the hook.
+- 2026-12-29: phase 2 implemented on branch `phase-2-launcher-core`: `system.py` (+ `os_windows.py`, `os_posix.py`),
+  `process.py`, `records.py`, `locks.py`, `files.py`, `errors.py`. 21 tests pass on Windows. Before the code existed
+  the new tests failed; 10 deliberate breaks of the logic were each caught by their test. macOS CI pending.
+  Decisions: a process is identified by PID + creation time only (a program can change its name); macOS uses `ps`;
+  survivors of a failed kill stay in the record, so the session counts as live and can be killed again.
+- From phase 2 on every phase has its own branch and pull request, stacked on the previous one; the human merges.
 
 ## Handoff 2026-12-29 (phase 1 code done, macOS CI pending)
 - Goal: build all 12 phases one after another without asking for approval between them. Claude Code and macOS get
