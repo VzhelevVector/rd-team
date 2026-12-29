@@ -1,10 +1,13 @@
 import argparse
+import json
 import re
+import subprocess
+import sys
 
 import pytest
 
 from fakes import GOALS, Repo, Team
-from rdteam_lib import cli, roles
+from rdteam_lib import cli, config, roles
 from rdteam_lib.config import TEMPLATES
 
 ROOT = TEMPLATES.parent
@@ -158,3 +161,39 @@ def test_roles_in_help_are_complete(tmp_path):
     team.rdteam("help")
     for name in roles.load_roles():
         assert name in team.text
+
+
+def test_quickstart_is_one_page():
+    text = (ROOT / "QUICKSTART.md").read_text(encoding="utf-8")
+    assert len(text.splitlines()) <= 45
+    assert all(len(line) <= 120 for line in text.splitlines())
+    for needed in ("plugin install", "/rd-team start", "/rd-team stop", "fix the formula"):
+        assert needed in text, needed
+    for name, role in roles.load_roles().items():
+        assert not role["core"] or name in text.lower(), name
+
+
+def test_readme_lists_every_command():
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    for name, group in cli.GROUPS.items():
+        assert group is None or re.search(rf"\| `{name}\b", text), name
+
+
+def test_readme_explains_every_setting_and_role():
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    for name in [*config.FIELDS, *roles.load_roles()]:
+        assert f"| `{name}` |" in text, name
+
+
+def test_changelog_knows_the_current_version():
+    version = json.loads((ROOT / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"]
+    assert f"## {version}" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+
+
+def test_demo_project_is_ready_for_its_first_phase():
+    """The demo starts without goals and without the feature, and its own tests pass."""
+    demo = ROOT / "tests/demo/project"
+    assert not list(demo.rglob("GOALS.md"))
+    assert "Phase 1" in (demo / "docs/sdd/plan.md").read_text(encoding="utf-8")
+    result = subprocess.run([sys.executable, "-B", "-m", "unittest", "-v"], cwd=demo, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
